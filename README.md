@@ -26,6 +26,7 @@ The wrappers and the fork-built debs:
 - `discord`: voice and text chat client
 - `zoom`: video conferencing client
 - `clion`: JetBrains C and C++ IDE
+- `android-studio`: Google's IDE for Android development
 - `zed`: multiplayer code editor
 - `watchexec`: run commands when files change
 - `difftastic`: structural diff that understands syntax

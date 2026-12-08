@@ -70,7 +70,7 @@ The bootstrap package installs `/etc/apt/preferences.d/diamondinoia`:
     Pin: release l=diamondinoia
     Pin-Priority: -1
 
-    Package: act clion diamondinoia-apt diamondinoia-repo-cuda
+    Package: act android-studio clion diamondinoia-apt diamondinoia-repo-cuda
      diamondinoia-repo-juno difftastic discord galaxybudsclient ghostty
      intel-sde lazygit lua-language-server stylua watchexec zed zoom
     Pin: release l=diamondinoia

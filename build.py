@@ -283,8 +283,10 @@ def resolve(name: str, spec: dict) -> dict:
             raise SystemExit(f"{name}: version {version!r} from {spec['text']} "
                              "is not a dpkg upstream version")
         url = spec["url"].format(**groups)
+        # A page that prints the payload's SHA-256 names it with a `sha` group;
+        # without one the build fetches the payload and hashes it.
         return {"version": version, "url": url,
-                "source": Path(url).name, "sha256": None}
+                "source": Path(url).name, "sha256": groups.get("sha")}
 
     # A plain URL that redirects to a versioned path. HEAD is enough to learn
     # the version; the publisher offers no checksum, so one is computed below.

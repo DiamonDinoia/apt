@@ -113,6 +113,26 @@ desktop_name = "CLion"
 desktop_categories = "Development;IDE;"
 wm_class = "jetbrains-clion"
 
+# Google runs no apt repository and Debian does not package the IDE. The
+# download page is the version oracle: its Linux row prints the tarball's
+# SHA-256 beside the name, and the agree-button link carries the version.
+[android-studio]
+install = "tree"
+text = "https://developer.android.com/studio"
+text_re = '(?s)>(?P<file>android-studio-[a-z0-9]+-linux\.tar\.gz)</button>\s*</td>\s*<td>[^<]*</td>\s*<td>(?P<sha>[0-9a-f]{64})</td>.*?href="(?P<url>https://[^"]+/ide-zips/(?P<ver>[0-9.]+)/(?P=file))"'
+url = "{url}"
+version = "{ver}"
+launcher = ["bin/studio", "bin/studio.sh"]
+icon = "bin/studio.svg"
+description = "Google's IDE for Android development"
+homepage = "https://developer.android.com/studio"
+license = "Proprietary, Android Studio Terms and Conditions"
+section = "devel"
+depends = "libc6, libxext6, libxrender1, libxtst6, libxi6, libfreetype6, libfontconfig1"
+desktop_name = "Android Studio"
+desktop_categories = "Development;IDE;"
+wm_class = "jetbrains-studio"
+
 # Replaces the hand-unpacked tree in ~/.local/zed.app, which only zed's own
 # updater could refresh, and the 1.8.2 that deb-free.griffo.io still serves.
 [zed]
