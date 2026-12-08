@@ -195,6 +195,10 @@ and the run still goes red. The nightly names each such package in
   files. Positive controls back every class.
 - `test_install.sh` installs every wrapper and passthrough package alone in a
   clean `debian:sid` container; package names as arguments test a subset.
+  `apt_install.sh` does each install. When a sid transition leaves a Debian
+  dependency that Debian alone cannot install, the package is only a warning,
+  but only if its deb is byte-identical to the published one. Otherwise the
+  run fails.
 - `test_compilers.sh` is the compiler matrix over the catalog, sharded
   deterministically, in `debian:sid` and `debian:trixie` containers: install by
   name=version, linker and `ldd` sweeps, `exceptions.json` asserted in both

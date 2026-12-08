@@ -39,6 +39,38 @@ fi
 
 [[ -f $repo/InRelease ]] || { echo "FAIL  $repo is not signed"; exit 1; }
 
+# A package that only a sid transition keeps from installing (apt_install.sh
+# exits 75) is a warning, not a failure, when this build serves the bytes that
+# are already published: those passed this test on an earlier night. New bytes
+# have not, so for them the block stays a failure.
+blocked() {           # $1: package name
+  [[ -n ${published+x} ]] ||
+    published=$(curl -fsSL --retry 5 https://github.com/DiamonDinoia/apt/releases/download/repo/Packages) ||
+    published=
+  local sha='/^Package: /{ n = $2 } n == p && /^SHA256: /{ print $2 }'
+  local now; now=$(awk -v p="$1" "$sha" "$repo/Packages")
+  if [[ -n $now && $now == "$(awk -v p="$1" "$sha" <<<"$published")" ]]; then
+    echo "::warning::$1 is blocked by a Debian sid transition; the published deb is unchanged and stays"
+  else
+    echo "FAIL  $1 is blocked by a Debian sid transition and differs from the published deb"
+    return 1
+  fi
+}
+# Control: against a published index whose hash differs, a block is a failure.
+first=$(awk '/^Package: /{ print $2; exit }' "$repo/Packages")
+[[ -n $first ]] || { echo "FAIL  $repo/Packages names no package"; exit 1; }
+if (published=$(printf 'Package: %s\nSHA256: 0\n' "$first"); blocked "$first" >/dev/null); then
+  echo "FAIL  control: blocked() excused $first against a different published hash"; exit 1
+fi
+echo "ok    control: a blocked package with new bytes is a failure"
+
+# Control: apt's report from the 2026-12-08 run, when sid could not install
+# libonnxruntime1.23, has to name that package, or the guard excuses nothing.
+got=$("$root/apt_install.sh" --parse "$root/tests/apt-sid-transition.log")
+[[ $got == libonnxruntime1.23 ]] ||
+  { echo "FAIL  apt_install.sh --parse read '$got' from the transition report"; exit 1; }
+echo "ok    apt_install.sh --parse names libonnxruntime1.23 in the 2026-12-08 report"
+
 # The merged spec is the single test interface: wrapper shapes and `with`,
 # bundle markers (install == "bundle"), defer groups and repos all read here.
 spec=$(mktemp)
@@ -121,7 +153,7 @@ print(' '.join(out))" "$1"
 }
 
 echo "==> repository checks"
-"$engine" run --rm -i -v "$repo:/repo:ro" -e "DEFER=$defer" -e "PT=$ptnames" \
+"$engine" run --rm -i -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" -e "DEFER=$defer" -e "PT=$ptnames" \
     -e "INDICES=$(indices '')" debian:sid \
     bash -eo pipefail -s <<'SCRIPT'
 rc=0
@@ -239,6 +271,42 @@ if dpkg -i /tmp/bad.deb >/dev/null 2>&1; then
 else
     echo 'ok    positive control: wrong hash refused'
 fi
+# Control: a package of ours that names a dependency nobody ships is our defect,
+# so the transition guard has to fail it rather than excuse it.
+mkdir -p /tmp/blame/DEBIAN
+printf 'Package: blamecontrol\nVersion: 1\nArchitecture: all\nDepends: no-such-package-control\nMaintainer: t <t@invalid>\nDescription: control\n' \
+    > /tmp/blame/DEBIAN/control
+dpkg-deb --build /tmp/blame /tmp/blame.deb >/dev/null
+blame=0; /apt-install /tmp/blame.deb >/dev/null || blame=$?
+if [ "$blame" -eq 1 ]; then
+    echo 'ok    control: a missing dependency of our own is a failure, not a transition'
+else
+    echo "FAIL  control: a missing dependency of our own exited $blame, expected 1"; rc=1
+fi
+# Control: the guard has to excuse a real transition, end to end. A flat file
+# repository stands in for Debian, with fakelib depending on a name it no longer
+# ships, and replaces debian.sources, so the Debian-only view reads it. Nothing
+# after this control uses Debian's sources.
+mkdir -p /tmp/fake/lib/DEBIAN /tmp/trans/DEBIAN
+printf 'Package: fakelib\nVersion: 1\nArchitecture: all\nDepends: gone-lib-control\nMaintainer: t <t@invalid>\nDescription: control\n' \
+    > /tmp/fake/lib/DEBIAN/control
+dpkg-deb --build /tmp/fake/lib /tmp/fake/fakelib.deb >/dev/null
+{ dpkg-deb -f /tmp/fake/fakelib.deb
+  echo "Filename: ./fakelib.deb"
+  echo "Size: $(stat -c %s /tmp/fake/fakelib.deb)"
+  echo "SHA256: $(sha256sum /tmp/fake/fakelib.deb | cut -d' ' -f1)"; } > /tmp/fake/Packages
+printf 'Types: deb\nURIs: file:/tmp/fake/\nSuites: ./\nTrusted: yes\n' \
+    > /etc/apt/sources.list.d/debian.sources
+apt-get update -qq
+printf 'Package: transcontrol\nVersion: 1\nArchitecture: all\nDepends: fakelib\nMaintainer: t <t@invalid>\nDescription: control\n' \
+    > /tmp/trans/DEBIAN/control
+dpkg-deb --build /tmp/trans /tmp/trans.deb >/dev/null
+trans=0; /apt-install /tmp/trans.deb >/dev/null || trans=$?
+if [ "$trans" -eq 75 ]; then
+    echo 'ok    control: a dependency Debian alone cannot install is a transition'
+else
+    echo "FAIL  control: a Debian-side transition exited $trans, expected 75"; rc=1
+fi
 exit $rc
 SCRIPT
 rc=$?
@@ -253,7 +321,8 @@ for pkg in $wrappers; do
 s = json.load(open('$spec'))
 w = s['wrappers'].get('$pkg') or s['bundles'].get('$pkg', {})
 print(' '.join(w.get('links', {})))")
-  "$engine" run --rm -i -v "$repo:/repo:ro" -e "WANT=$pkg" -e "LINKS=$links" \
+  "$engine" run --rm -i -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
+      -e "WANT=$pkg" -e "LINKS=$links" \
       -e "INDICES=$(indices "${pkg#diamondinoia-repo-}")" debian:sid \
       bash -eo pipefail -s <<'SCRIPT'
 apt-get update -qq
@@ -261,7 +330,7 @@ apt-get install -y --no-install-recommends /repo/diamondinoia-apt_*.deb
 sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.sources
 
 apt-get update -qq
-apt-get install -y --no-install-recommends $WANT
+/apt-install $WANT
 
 rc=0
 for pkg in $WANT; do
@@ -360,7 +429,9 @@ done
 
 exit $rc
 SCRIPT
-  [ $? -eq 0 ] || rc=1
+  status=$?
+  if [ $status -eq 75 ]; then blocked "$pkg" || rc=1
+  elif [ $status -ne 0 ]; then rc=1; fi
 done
 
 # Each passthrough package gets the user path: the same bootstrap, the extras
@@ -371,7 +442,8 @@ for line in ${passthrough[@]+"${passthrough[@]}"}; do
   case " $want " in *" $pkg "*) ;; *) continue ;; esac
   extras=${line#"$pkg"}; extras=${extras# }
   echo "==> $pkg"
-  "$engine" run --rm -i -v "$repo:/repo:ro" -e "WANT=$pkg" -e "EXTRAS=$extras" \
+  "$engine" run --rm -i -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
+      -e "WANT=$pkg" -e "EXTRAS=$extras" \
       debian:sid bash -eo pipefail -s <<'SCRIPT'
 # Passthrough packages are hardware metapackages: half their Depends live in
 # contrib/non-free/non-free-firmware, which a stock sid image does not enable.
@@ -385,7 +457,7 @@ for e in $EXTRAS; do
     apt-get install -y --no-install-recommends "$e"
     apt-get update -qq -o APT::Update::Error-Mode=any
 done
-apt-get install -y --no-install-recommends "$WANT"
+/apt-install "$WANT"
 
 rc=0
 dpkg-query -W -f '${Status}' "$WANT" | grep -F 'install ok installed' >/dev/null ||
@@ -401,7 +473,9 @@ done < <(dpkg -L "$WANT")
 [ "$rc" -eq 0 ] && echo "ok    $WANT installed the way a user installs it, $files files"
 exit $rc
 SCRIPT
-  [ $? -eq 0 ] || rc=1
+  status=$?
+  if [ $status -eq 75 ]; then blocked "$pkg" || rc=1
+  elif [ $status -ne 0 ]; then rc=1; fi
 done
 
 echo "install_exit=$rc"

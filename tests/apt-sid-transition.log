@@ -1,0 +1,27 @@
+Building dependency tree...
+Reading state information...
+Solving dependencies...
+Some packages could not be installed. This may mean that you have
+requested an impossible situation or if you are using the unstable
+distribution that some required packages have not yet been created
+or been moved out of Incoming.
+The following information may help to resolve the situation:
+
+The following packages have unmet dependencies:
+ clevo-keyboard-dkms : Depends: dkms (>= 3.0.11) but it is not going to be installed
+                       Depends: kmod but it is not going to be installed
+                       Depends: juno-drivers-diamon but it is not going to be installed
+E: Unable to satisfy dependencies. Reached two conflicting assignments:
+   1. libonnxruntime1.23:amd64 is selected for install because:
+      1. clevo-keyboard-dkms:amd64=0.5.48.2+diamon21 is selected for install
+      2. clevo-keyboard-dkms:amd64 Depends juno-drivers-diamon
+      3. juno-drivers-diamon:amd64 Depends gstreamer1.0-plugins-bad
+      4. gstreamer1.0-plugins-bad:amd64 Depends libonnxruntime1.23 (>= 1.23.1)
+   2. libonnxruntime1.23:amd64 Depends libre2-11-absl20260526
+      but none of the choices are installable:
+      [no choices]
+==> clevofan-dkms
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Solving dependencies...
