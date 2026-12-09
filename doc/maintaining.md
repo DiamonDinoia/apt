@@ -174,7 +174,14 @@ shared unversioned name; install one series by name.
 The failure classes are loud by design, and a suite proves the exact text
 rather than the intent. A major or asset that disappears from under a pinned
 spec stops the build with `no asset matches ...; have: ...`, which
-`test_failure_modes.sh` drives through a mutated listing. A payload whose
+`test_failure_modes.sh` drives through a mutated listing. A package without
+a fixed `tag` follows upstream's latest release, and upstream can publish it
+before its assets upload. If that release has no assets, the newest older
+release with a match stands in, the build prints `WARN`, and the run stays
+green. An empty release cannot be a rename, so this fallback has no time
+limit. A release whose assets all miss the pattern gets the same fallback
+for `GRACE_DAYS` (7) days in `build.py`, then stops the build as a rename.
+The fallback reads the 100 newest releases only. A payload whose
 bytes disagree with the pinned hash dies at the package's hash gate
 (`did not match`), and a tarball truncated past the hash dies in extraction
 with no partial tree left behind; both arms are `test_failure_modes.sh`.

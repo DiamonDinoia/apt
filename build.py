@@ -127,6 +127,7 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 # A rebuild of unchanged content must produce unchanged bytes: the publish step
@@ -193,6 +194,43 @@ def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
 # release must not straddle a re-publish by resolving seconds apart.
 _RELEASES: dict[str, dict] = {}
 
+# Upstreams mark a release latest before their CI uploads its assets, and a
+# cancelled release job leaves it empty for days (watchexec v2.9.0). An empty
+# release cannot be a rename, so the previous release stands in until assets
+# appear. A release whose assets all miss the pattern is either mid-upload or
+# a rename; it gets this many days before it fails the build.
+GRACE_DAYS = 7
+
+
+def unfinished(release: dict) -> bool:
+    if not release["assets"]:
+        return True
+    published = release.get("published_at")
+    if not published:
+        return False
+    age = time.time() - datetime.fromisoformat(published).timestamp()
+    return age < GRACE_DAYS * 86400
+
+
+def older_release(name: str, spec: dict, latest: dict,
+                  rx: re.Pattern) -> tuple[dict, list[dict]]:
+    """The newest published release before `latest` with a matching asset."""
+    endpoint = f"{API}/repos/{spec['repo']}/releases?per_page=100"
+    if endpoint not in _RELEASES:
+        with urlopen(http(endpoint)) as r:
+            _RELEASES[endpoint] = json.load(r)
+    # The listing sorts by creation, not publication, so take the maximum.
+    candidates = [r for r in _RELEASES[endpoint]
+                  if not r["draft"] and not r["prerelease"]
+                  and r["published_at"] < latest["published_at"]
+                  and any(rx.match(a["name"]) for a in r["assets"])]
+    if not candidates:
+        return latest, []
+    release = max(candidates, key=lambda r: r["published_at"])
+    print(f"WARN {name}: latest {latest['tag_name']} has no asset matching "
+          f"{spec['asset']!r} yet; using {release['tag_name']}")
+    return release, [a for a in release["assets"] if rx.match(a["name"])]
+
 
 def resolve(name: str, spec: dict) -> dict:
     """Current version, payload URL and, where the publisher gives one, its hash."""
@@ -211,6 +249,8 @@ def resolve(name: str, spec: dict) -> dict:
         release = _RELEASES[endpoint]
         rx = re.compile(spec["asset"])
         matches = [a for a in release["assets"] if rx.match(a["name"])]
+        if not matches and "tag" not in spec and unfinished(release):
+            release, matches = older_release(name, spec, release, rx)
         if not matches:
             names = ", ".join(a["name"] for a in release["assets"])
             raise SystemExit(f"{name}: no asset matches {spec['asset']!r}; have: {names}")

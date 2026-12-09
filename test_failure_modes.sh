@@ -560,6 +560,71 @@ except SystemExit as e:
     print(f"ok    build stops on two matching assets, naming both: {msg}")
 else:
     print("FAIL  two matching assets resolved anyway"); sys.exit(1)
+
+# Half-published arm: upstream marked a release latest before its assets
+# uploaded. An empty latest falls back at any age. A latest whose assets all
+# miss the pattern falls back only inside the grace window. Past it, or with
+# no older match, or under a fixed tag, the build stops as for a rename.
+import time
+from datetime import datetime, timezone
+
+def stamp_ago(days):
+    return datetime.fromtimestamp(time.time() - days * 86400, timezone.utc) \
+        .strftime("%Y-%m-%dT%H:%M:%SZ")
+
+lspec = {"repo": "ctl/upstream", "asset": r"^tool-[0-9.]+-x86_64\.deb$"}
+latest_ep = f"{build.API}/repos/ctl/upstream/releases/latest"
+list_ep = f"{build.API}/repos/ctl/upstream/releases?per_page=100"
+
+def rel(tag, days, assets, draft=False, prerelease=False):
+    return {"tag_name": tag, "published_at": None if draft else stamp_ago(days),
+            "draft": draft, "prerelease": prerelease,
+            "assets": [asset(a) for a in assets]}
+
+# Every decoy matches the pattern, so only the filter in front of it keeps the
+# build off it: a newer prerelease, a draft (no published_at, as the API gives
+# it), a backport published after latest, and v1 listed before v2 because the
+# API sorts by creation, not by publication.
+def listing(latest_days, latest_assets=()):
+    latest = rel("v3.0.0", latest_days, latest_assets)
+    return latest, [latest,
+                    rel("v3.0.0-rc1", latest_days + 1, ["tool-3.0.0-x86_64.deb"],
+                        prerelease=True),
+                    rel("v3.0.2", 0, ["tool-3.0.2-x86_64.deb"], draft=True),
+                    rel("v1.9.9", latest_days / 2, ["tool-1.9.9-x86_64.deb"]),
+                    rel("v1.0.0", latest_days + 60, ["tool-1.0.0-x86_64.deb"]),
+                    rel("v2.0.0", latest_days + 30, ["tool-2.0.0-x86_64.deb"])]
+
+def serves(case, version, *args, spec=lspec):
+    build._RELEASES[latest_ep], build._RELEASES[list_ep] = listing(*args)
+    info = build.resolve("ctl-latest", spec)
+    assert info["version"] == version, (case, info)
+    print(f"ok    {case}: serves {version}")
+
+def stops(case, *args, spec=lspec, endpoint=latest_ep, older=True):
+    latest, rels = listing(*args)
+    build._RELEASES[endpoint], build._RELEASES[list_ep] = \
+        latest, rels if older else [latest]
+    try:
+        build.resolve("ctl-latest", spec)
+    except SystemExit as e:
+        assert "no asset matches" in str(e), (case, e)
+        print(f"ok    {case}: the build stops")
+    else:
+        print(f"FAIL  {case}: resolved anyway"); sys.exit(1)
+
+serves("empty latest, 1 day old", "2.0.0", 1)
+serves("empty latest, older than the grace window", "2.0.0",
+       build.GRACE_DAYS + 1)
+other = ["tool-3.0.0-aarch64.deb"]
+serves("latest with only unmatched assets, inside the grace window", "2.0.0",
+       1, other)
+stops("latest with only unmatched assets, past the grace window",
+      build.GRACE_DAYS + 1, other)
+stops("empty latest and no older match", 1, older=False)
+stops("empty release under a fixed tag", 1,
+      spec={**lspec, "tag": "v3.0.0"},
+      endpoint=f"{build.API}/repos/ctl/upstream/releases/tags/v3.0.0")
 PYEOF
   stamp ctl_mutated_listing
 }
@@ -850,9 +915,10 @@ old_new = make_deb("ctl-broken", "1.2.3")
 old_old = make_deb("ctl-broken", "1.1.0")
 
 # resolve() reads this through its own _RELEASES cache: ctl-good-99.tar.gz
-# resolves, the renamed upstream asset leaves ctl-broken matching nothing.
+# resolves; the renamed upstream asset leaves ctl-broken matching nothing,
+# and the release is years past build.GRACE_DAYS, so no fallback applies.
 build._RELEASES[f"{build.API}/repos/ctl/upstream/releases/latest"] = {
-    "tag_name": "v9.9.9",
+    "tag_name": "v9.9.9", "published_at": "2020-01-01T00:00:00Z",
     "assets": [{"name": "ctl-good-99.tar.gz", "digest": "sha256:" + "0" * 64,
                 "browser_download_url":
                     "https://example.invalid/ctl-good-99.tar.gz"}]}
