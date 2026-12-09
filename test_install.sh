@@ -153,7 +153,7 @@ print(' '.join(out))" "$1"
 }
 
 echo "==> repository checks"
-"$engine" run --rm -i -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" -e "DEFER=$defer" -e "PT=$ptnames" \
+"$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" -e "DEFER=$defer" -e "PT=$ptnames" \
     -e "INDICES=$(indices '')" debian:sid \
     bash -eo pipefail -s <<'SCRIPT'
 rc=0
@@ -321,7 +321,7 @@ for pkg in $wrappers; do
 s = json.load(open('$spec'))
 w = s['wrappers'].get('$pkg') or s['bundles'].get('$pkg', {})
 print(' '.join(w.get('links', {})))")
-  "$engine" run --rm -i -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
+  "$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
       -e "WANT=$pkg" -e "LINKS=$links" \
       -e "INDICES=$(indices "${pkg#diamondinoia-repo-}")" debian:sid \
       bash -eo pipefail -s <<'SCRIPT'
@@ -442,7 +442,7 @@ for line in ${passthrough[@]+"${passthrough[@]}"}; do
   case " $want " in *" $pkg "*) ;; *) continue ;; esac
   extras=${line#"$pkg"}; extras=${extras# }
   echo "==> $pkg"
-  "$engine" run --rm -i -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
+  "$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
       -e "WANT=$pkg" -e "EXTRAS=$extras" \
       debian:sid bash -eo pipefail -s <<'SCRIPT'
 # Passthrough packages are hardware metapackages: half their Depends live in

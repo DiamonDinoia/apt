@@ -439,7 +439,7 @@ import json
 b = json.load(open('$spec'))['bundles']['gcc-7-k1']
 print(' '.join(b['links']))")
 
-  "$engine" run --rm -i \
+  "$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive \
     -v "$tmp/fixtures:/fixtures:ro" -v "$tmp/payloads:/payloads:ro" \
     -e "LINKS=$links" debian:sid bash -euo pipefail -s <<'SCRIPT'
 pkg=gcc-7-k1
@@ -746,7 +746,7 @@ ctl_relr() {
     echo "--> measure relr $s/$base ($pkg on debian:$base)"
     mkdir -p "$tmp/results/$s-$base"
     set +e
-    "$engine" run --rm -i \
+    "$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive \
       -v "$tmp/fixtures:/fixtures:ro" -v "$tmp/payloads:/payloads:ro" \
       -v "$tmp/results/$s-$base:/results" \
       -e "RELR_PKG=$pkg" -e "RELR_DEB=${pkg}.file.deb" \
