@@ -50,7 +50,9 @@
 #                         the good wrapper still builds, the failing one keeps
 #                         its last published .deb in out/ (newest match only,
 #                         a name-prefix twin never matches), failed-packages.txt
-#                         names only the failure and the run exits 75. Second
+#                         names only the failure and the run exits 75. An
+#                         Architecture: all passthrough whose upstream answers
+#                         404 (a repo gone private) keeps its _all.deb. Second
 #                         arm: no published copy, so the run aborts on the
 #                         original failure and is not 75. Offline throughout;
 #                         the release lookup is served from a fake.
@@ -890,6 +892,15 @@ member = "ctl-broken"
 description = "keep-published control"
 homepage = "https://example.invalid"
 license = "MIT"
+
+[ctl-private]
+install = "passthrough"
+repo = "ctl/private"
+tag = "builds"
+asset = '^ctl-private_[^_]+_all\\.deb$'
+version_re = '^ctl-private_([^_]+)_all\\.deb$'
+description = "keep-published control"
+homepage = "https://example.invalid"
 ''')
 (scratch / "catalog.json").write_text(
     json.dumps({"packaged": [], "trunk_families": {}, "debian": {}}))
@@ -897,13 +908,13 @@ license = "MIT"
     json.dumps({"meta": {"repo": "ctl/mirror", "release": "ctl"},
                 "rows": {}}))
 
-def make_deb(name, version):
+def make_deb(name, version, arch="amd64"):
     tree = scratch / f"{name}-{version}-tree"
     (tree / "DEBIAN").mkdir(parents=True)
     (tree / "DEBIAN" / "control").write_text(
-        f"Package: {name}\nVersion: {version}\nArchitecture: amd64\n"
+        f"Package: {name}\nVersion: {version}\nArchitecture: {arch}\n"
         "Maintainer: ctl\nDescription: keep-published control\n")
-    out = scratch / f"{name}_{version}_amd64.deb"
+    out = scratch / f"{name}_{version}_{arch}.deb"
     subprocess.run(["dpkg-deb", "--root-owner-group", "--build",
                     str(tree), str(out)], check=True, capture_output=True)
     return out
@@ -913,6 +924,9 @@ def make_deb(name, version):
 # failing one's: a prefix-sloppy match would keep that instead.
 old_new = make_deb("ctl-broken", "1.2.3")
 old_old = make_deb("ctl-broken", "1.1.0")
+# ctl-private publishes Architecture: all, as every passthrough of a plain
+# data package does; its upstream went private, so resolve() reads a 404.
+private = make_deb("ctl-private", "1.29", "all")
 
 # resolve() reads this through its own _RELEASES cache: ctl-good-99.tar.gz
 # resolves; the renamed upstream asset leaves ctl-broken matching nothing,
@@ -924,8 +938,12 @@ build._RELEASES[f"{build.API}/repos/ctl/upstream/releases/latest"] = {
                     "https://example.invalid/ctl-good-99.tar.gz"}]}
 
 API_RELEASE = f"{build.API}/repos/{build.SELF}/releases/tags/repo"
+API_PRIVATE = f"{build.API}/repos/ctl/private/releases/tags/builds"
+PUBLISHED = [
+    {"name": private.name,
+     "browser_download_url": "https://example.invalid/debs/" + private.name}]
 state = {}
-state["listing"] = {"assets": [
+state["listing"] = {"assets": PUBLISHED + [
     {"name": old_new.name,
      "browser_download_url": "https://example.invalid/debs/" + old_new.name},
     {"name": old_old.name,
@@ -935,12 +953,15 @@ state["listing"] = {"assets": [
          "https://example.invalid/debs/ctl-broken-bpf_9.9.9_amd64.deb"}]}
 state["downloads"] = {
     "https://example.invalid/debs/" + old_new.name: old_new.read_bytes(),
-    "https://example.invalid/debs/" + old_old.name: old_old.read_bytes()}
+    "https://example.invalid/debs/" + old_old.name: old_old.read_bytes(),
+    "https://example.invalid/debs/" + private.name: private.read_bytes()}
 
 def fake_urlopen(req, *args, **kwargs):
     url = req.full_url if isinstance(req, urllib.request.Request) else req
     if url == API_RELEASE:
         return io.BytesIO(json.dumps(state["listing"]).encode())
+    if url == API_PRIVATE:
+        raise urllib.error.HTTPError(url, 404, "Not Found", None, None)
     if url in state["downloads"]:
         return io.BytesIO(state["downloads"][url])
     raise AssertionError(f"ctl: unexpected network call {url}")
@@ -958,9 +979,13 @@ assert not (out / old_old.name).exists(), "kept the older published deb"
 assert not (out / "ctl-broken-bpf_9.9.9_amd64.deb").exists(), \
     "kept the name-prefix twin"
 names = (build.ROOT / "failed-packages.txt").read_text().splitlines()
-assert names == ["ctl-broken"], names
-assert old_new.name in (out / "Packages").read_text(), "index lost the kept deb"
+assert (out / private.name).is_file(), "kept _all.deb missing"
+assert names == ["ctl-broken", "ctl-private"], names
+packages = (out / "Packages").read_text()
+assert old_new.name in packages, "index lost the kept deb"
+assert private.name in packages, "index lost the kept _all.deb"
 print("ok    failing wrapper keeps its newest published .deb, run exits 75")
+print("ok    a 404 passthrough keeps its published _all.deb")
 
 # Arm 2: nothing was ever published for the failing package, so the run must
 # abort on the original resolve failure (never exit 75) and write no report.
@@ -978,7 +1003,7 @@ print("ok    no published copy: the run aborts on the original failure")
 
 # Arm 3: a transient network error while the recovery path downloads the
 # published listing must retry and still reach exit 75, not abort the run.
-state["listing"] = {"assets": [
+state["listing"] = {"assets": PUBLISHED + [
     {"name": old_new.name,
      "browser_download_url": "https://example.invalid/debs/" + old_new.name},
     {"name": old_old.name,

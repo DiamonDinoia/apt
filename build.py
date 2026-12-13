@@ -243,9 +243,12 @@ def resolve(name: str, spec: dict) -> dict:
                 with urlopen(http(endpoint)) as r:
                     _RELEASES[endpoint] = json.load(r)
             except urllib.error.HTTPError as e:
+                # GITHUB_TOKEN reads only public repos besides this one, so a
+                # 404 is a missing release or an upstream that went private.
                 raise SystemExit(f"{name}: {endpoint} returned {e.code}"
-                                 + (f"; populate the {spec['tag']!r} release first"
-                                    if "tag" in spec else "")) from None
+                                 + ("; the release does not exist or "
+                                    f"{spec['repo']} is not public"
+                                    if e.code == 404 else "")) from None
         release = _RELEASES[endpoint]
         rx = re.compile(spec["asset"])
         matches = [a for a in release["assets"] if rx.match(a["name"])]
@@ -2090,7 +2093,8 @@ def keep_published(name: str) -> Path:
     download. Raises when nothing was ever published or the download failed:
     the caller must abort then, because an empty slot is not a safe stand-in
     for a package that once existed."""
-    rx = re.compile(rf"{re.escape(name)}_([^_]+)_{ARCH}\.deb")
+    # Passthrough and repo packages publish Architecture: all.
+    rx = re.compile(rf"{re.escape(name)}_([^_]+)_(?:{ARCH}|all)\.deb")
     try:
         with urlopen(
                 http(f"{API}/repos/{SELF}/releases/tags/repo")) as r:
@@ -2098,8 +2102,8 @@ def keep_published(name: str) -> Path:
                       if rx.fullmatch(a["name"])]
         if not assets:
             raise SystemExit(f"{name}: no published "
-                             f"{name}_<version>_{ARCH}.deb on the repo release "
-                             f"to keep")
+                             f"{name}_<version>_<{ARCH}|all>.deb on the repo "
+                             f"release to keep")
         newest = assets[0]
         for a in assets[1:]:
             # The asset name spells `~` as `.`, so compare as dpkg does over
