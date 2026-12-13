@@ -45,7 +45,10 @@ Append a block to `packages.toml`. `install` picks the shape:
 
 The version resolves from a GitHub release (`repo` + `asset`), a JSON feed
 (`json` + `json_path` + `version_re`), a text page (`text` + `text_re`), or a
-redirect target (`url` + `version_re`). `defer_to_debian = true` moves the name
+redirect target (`url` + `version_re`). A `repo` must be public: the nightly
+reads it with the workflow's `GITHUB_TOKEN`, and that token gets a 404 from a
+private repository. When an upstream read fails, the nightly keeps the last
+published .deb and fails at the end. `defer_to_debian = true` moves the name
 from the 600 pin to 100. `icon`, `desktop_name` and `desktop_categories` cover
 GUI applications. Compiler payloads are never entries: one bundle per
 `catalog.json` entry, derived by `build.py`.
@@ -76,8 +79,8 @@ The bootstrap package installs `/etc/apt/preferences.d/diamondinoia`:
     Pin: release l=diamondinoia
     Pin-Priority: 600
 
-    Package: clevo-keyboard-dkms clevofan-dkms diamondinoia-wallpapers ec-sys-dkms
-     juno-drivers-diamon juno-kde-fancontrol
+    Package: clevo-keyboard-dkms clevofan-dkms ec-sys-dkms juno-drivers-diamon
+     juno-kde-fancontrol
     Pin: release l=diamondinoia
     Pin-Priority: 500
 
