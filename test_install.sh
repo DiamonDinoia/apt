@@ -45,7 +45,7 @@ fi
 # have not, so for them the block stays a failure.
 blocked() {           # $1: package name
   [[ -n ${published+x} ]] ||
-    published=$(curl -fsSL --retry 5 https://github.com/DiamonDinoia/apt/releases/download/repo/Packages) ||
+    published=$(curl -fsSL --retry 8 https://github.com/DiamonDinoia/apt/releases/download/repo/Packages) ||
     published=
   local sha='/^Package: /{ n = $2 } n == p && /^SHA256: /{ print $2 }'
   local now; now=$(awk -v p="$1" "$sha" "$repo/Packages")

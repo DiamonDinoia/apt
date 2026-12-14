@@ -160,6 +160,11 @@ def http(url: str, *, method: str = "GET") -> urllib.request.Request:
     return req
 
 
+# A release host once answered 504 for over 30 s (issue 12). Eight tries back
+# off 2s..128s, so a host must stay down for 254 s before it reads as dead.
+TRIES = 8
+
+
 def urlopen(req, opener=None):
     """Open one URL, retrying only what a retry can fix.
 
@@ -170,7 +175,7 @@ def urlopen(req, opener=None):
     # Resolved at call time so a caller that replaces urllib.request.urlopen
     # (ctl_keep_published's shim) still reaches this helper.
     opener = opener or urllib.request.urlopen
-    for attempt in range(3):
+    for attempt in range(TRIES):
         try:
             return opener(req)
         except urllib.error.HTTPError as e:
@@ -181,8 +186,8 @@ def urlopen(req, opener=None):
             err = e
         except (TimeoutError, ConnectionError) as e:
             err = e
-        if attempt < 2:
-            time.sleep(2 << attempt)      # 2s then 4s between tries
+        if attempt < TRIES - 1:
+            time.sleep(2 << attempt)      # 2s, 4s, ... 128s between tries
     raise err
 
 
@@ -1868,7 +1873,7 @@ def selftest() -> int:
            and reduced["gcc-16"]["state"].startswith("pending"),
            f"{pending} -> {reduced_pending}")
 
-    # --- download retry: a transient network error retries 3 times; a 4xx
+    # --- download retry: a transient network error retries for 254 s; a 4xx
     # raises at once (content_version reads 404 as "nothing published").
     calls: list = []
 
@@ -1891,13 +1896,20 @@ def selftest() -> int:
                got == "value" and len(calls) == 3,
                f"got={got!r} calls={len(calls)}")
         calls.clear()
+        sleeps.clear()
         try:
-            urlopen("req", opener=fake_opener(3))
-            expect("urlopen re-raises URLError after 3 tries", False,
+            urlopen("req", opener=fake_opener(TRIES))
+            expect(f"urlopen re-raises URLError after {TRIES} tries", False,
                    "no exception")
         except urllib.error.URLError:
-            expect("urlopen re-raises URLError after 3 tries",
-                   len(calls) == 3, f"calls={len(calls)}")
+            expect(f"urlopen re-raises URLError after {TRIES} tries",
+                   len(calls) == TRIES, f"calls={len(calls)}")
+        # A burst of 504s must not hammer the host at a fixed cadence, and a
+        # 30 s outage must not read as a dead host (issue 12): the backoff
+        # doubles and spans at least 240 s before urlopen gives up.
+        expect("urlopen backoff doubles and spans >= 240 s",
+               sleeps == [2 << a for a in range(TRIES - 1)] and sum(sleeps) >= 240,
+               f"sleeps={sleeps}")
         calls.clear()
 
         def opener404(req):
@@ -1921,10 +1933,6 @@ def selftest() -> int:
         expect("urlopen retries HTTPError 503 then returns",
                got == "value" and len(calls) == 2,
                f"got={got!r} calls={len(calls)}")
-        # A burst of 504s must not hammer the host at a fixed cadence: the
-        # backoff between attempts doubles. Two sleeps per 3-attempt try.
-        expect("urlopen backoff doubles per attempt (2s, 4s)",
-               sleeps == [2, 4, 2, 4, 2], f"sleeps={sleeps}")
     finally:
         time.sleep = real_sleep
 

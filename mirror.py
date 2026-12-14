@@ -267,11 +267,12 @@ def pace() -> None:
 
 
 def gh(args: list[str], mutating: bool = False, stdin: str | None = None,
-       retries: int = 3) -> str:
+       retries: int = 6) -> str:
     """Run gh, pacing mutations and honouring 429/403 backoff ourselves:
     gh treats them as permanent and does not retry. 5xx and empty or
-    truncated replies are retried on a short doubling backoff, but
-    uploads are
+    truncated replies are retried on a doubling backoff, 5s..160s over
+    the default 6 retries: a 504 burst that outlasts 30 s must not
+    fail the run (issue 12). Uploads are
     never retried: a half-landed re-POST 422s already_exists."""
     upload = "uploads.github.com" in " ".join(args)
     for attempt in range(retries + 1):
@@ -1626,10 +1627,15 @@ def cmd_selftest() -> int:
          fake_opener_factory({}, exc=urllib.error.URLError("offline"),
                              exc_on=("Release",))),
     ]
-    for label, opener in cases:
-        got = fetch_referenced_payloads(base="https://t.invalid/",
-                                        opener=opener)
-        expect(label, got is None)
+    real_sleep = time.sleep
+    time.sleep = lambda s: None  # build.urlopen backs off on URLError: spend none
+    try:
+        for label, opener in cases:
+            got = fetch_referenced_payloads(base="https://t.invalid/",
+                                            opener=opener)
+            expect(label, got is None)
+    finally:
+        time.sleep = real_sleep
 
     got = fetch_referenced_payloads(
         base="https://t.invalid/",
@@ -2223,7 +2229,7 @@ def cmd_selftest() -> int:
         def __init__(self, rc, out="", err=""):
             self.returncode, self.stdout, self.stderr = rc, out, err
 
-    def _gh_case(args, seq, retries=3):
+    def _gh_case(args, seq, **kw):
         """Drive gh() with faked subprocess.run + time.sleep; return
         (raised, result, calls, sleeps). A run call beyond the seeded
         results fails loudly."""
@@ -2242,7 +2248,7 @@ def cmd_selftest() -> int:
         _subprocess.run, time.sleep = _run, _sleep
         try:
             try:
-                return False, gh(args, retries=retries), calls, sleeps
+                return False, gh(args, **kw), calls, sleeps
             except RuntimeError:
                 return True, None, calls, sleeps
         finally:
@@ -2259,12 +2265,13 @@ def cmd_selftest() -> int:
            (not raised) and res == '{"id": 1}' and len(calls) == 3
            and sleeps == [5, 10],
            f"raised={raised} res={res!r} calls={len(calls)} sleeps={sleeps}")
-    # (2) HTTP 502 on every try -> RuntimeError after retries+1 calls
+    # (2) HTTP 502 on every try -> RuntimeError after retries+1 calls, and
+    # the default retries back off for at least 240 s first (issue 12)
     raised, res, calls, sleeps = _gh_case(
-        ["api", "repos/x/releases/tags/v1"],
-        [http502] * 3, retries=2)
-    expect("gh gives up on a persistent HTTP 502",
-           raised and len(calls) == 3 and sleeps == [5, 10],
+        ["api", "repos/x/releases/tags/v1"], [http502] * 7)
+    expect("gh gives up on a persistent HTTP 502 after >= 240 s of backoff",
+           raised and len(calls) == 7
+           and sleeps == [5 << a for a in range(6)] and sum(sleeps) >= 240,
            f"raised={raised} calls={len(calls)} sleeps={sleeps}")
     # (3) HTTP 404 -> RuntimeError after 1 call (not transient)
     raised, res, calls, sleeps = _gh_case(

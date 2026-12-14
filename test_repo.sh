@@ -51,10 +51,11 @@ apt=(-o Dir::Etc::sourcelist=/dev/null
      -o APT::Get::AllowUnauthenticated=true)
 
 # The retry flags every curl in this file carries: a release host that flakes
-# with 504s must not read as a dead payload (issue 5). Shared with the
+# with 504s must not read as a dead payload (issue 5), even for 30 s and more:
+# 8 retries back off 1 s..128 s, 255 s in all (issue 12). Shared with the
 # transient control in check 2, which has to test the probe's real command.
 # Exported: the probe runs in an xargs child.
-export CURL_RETRY="--retry 5"
+export CURL_RETRY="--retry 8"
 
 if ! apt-get "${apt[@]}" update -qq 2>"$work/err"; then
   echo "FAIL  apt update rejected the repository"; cat "$work/err"; exit 1
@@ -689,43 +690,66 @@ else
 fi
 
 # Check 17: every network fetch in the tracked sources retries transient
-# errors, so a 504 from a release host reds no run (issue 5). Every tracked
-# text file is scanned (binary files are skipped), so a curl in a README, a
-# workflow or a new file type cannot slip past. A curl invocation without
-# --retry fails; --retry-delay would switch curl off its exponential backoff,
-# so a line carrying it fails too; the shared $CURL_RETRY form passes only
-# where the file defines it with the literal. A Python file that opens a URL
-# with a bare urllib.request.urlopen( instead of the shared build.urlopen
-# retry helper fails, and so do a bare urlopen( call and an import of
-# urlopen; the only exempt form is the opener assignment
-# `= lambda PARAM: urllib.request.urlopen(` the fetchers pass to
+# errors, so a 504 from a release host reds no run (issue 5). It keeps
+# retrying for at least 240 s, so a 504 burst longer than 30 s reds no run
+# either (issue 12). Every tracked text file is scanned (binary files are
+# skipped), so a curl in a README, a workflow or a new file type cannot slip
+# past. A curl invocation without a literal --retry N fails, and so does one
+# whose N gives curl's 1 s doubling backoff less than 240 s (N < 8).
+# --retry-delay would switch curl off that backoff, so a line carrying it
+# fails too. The shared $CURL_RETRY form passes only where the file defines
+# it with a literal that obeys the same window. A postinst payload fetch
+# (-o "$tmp/payload") is exempt from the window: build.py bakes it into every
+# published deb, and a new byte there re-uploads each asset at its old
+# version. A Python file that opens a URL with a bare urllib.request.urlopen(
+# instead of the shared build.urlopen retry helper fails, and so do a bare
+# urlopen( call and an import of urlopen; the only exempt form is the opener
+# assignment `= lambda PARAM: urllib.request.urlopen(` the fetchers pass to
 # build.urlopen. build.py defines the shared helper, so its bare urlopen(
-# calls are helper calls.
-if python3 - <<'CURLGUARD'; then
+# calls are helper calls. The build.py and mirror.py selftests hold their own
+# backoff to the same 240 s. With arguments, the guard scans those files only.
+curlguard() {
+python3 - "$@" <<'CURLGUARD'
 import os, re, subprocess, sys
 
 INVOKE = re.compile(r"^\s*(?:-?\s*run:\s*)?(?:if\s+)?curl -|\$\((?:if\s+)?curl -|exec\s+/usr/bin/curl -")
-HAS_RETRY = re.compile(r"--retry(?!-)(?:[0-9]+|\s|$)")
+RETRY_N = re.compile(r"--retry\s+([0-9]+)\b")
 RAW_OPEN = re.compile(r"urllib\.request\.urlopen\(")
 SANCTIONED = re.compile(r"^\s*\w+\s*=\s*lambda\s+\w+\s*:\s*urllib\.request\.urlopen\(")
 BARE_OPEN = re.compile(r"(?<![\w.])urlopen\(")
 URLOPEN_IMPORT = re.compile(r"^\s*from\s+urllib\.request\s+import\b.*\burlopen\b")
+MIN_WINDOW = 240
+
+
+def window(n: str) -> int:
+    """Seconds curl waits over n retries: 1 s, doubling, capped at 600 s."""
+    return sum(min(1 << k, 600) for k in range(int(n)))
+
+
 bad = []
-files = subprocess.run(["git", "ls-files"], capture_output=True,
-                       text=True, check=True).stdout.split()
+files = sys.argv[1:] or subprocess.run(["git", "ls-files"], capture_output=True,
+                                       text=True, check=True).stdout.split()
 for f in files:
     raw = open(f, "rb").read()
     if b"\x00" in raw[:8192]:
         continue  # binary: cannot hold a curl line or a fetch
     text = raw.decode("utf-8", "replace")
-    if "$CURL_RETRY" in text and not re.search(r'CURL_RETRY="--retry [0-9]+"', text):
-        bad.append(f"{f}: uses $CURL_RETRY but does not define it with --retry")
+    if "$CURL_RETRY" in text:
+        d = re.search(r'CURL_RETRY="--retry ([0-9]+)"', text)
+        if not d:
+            bad.append(f"{f}: uses $CURL_RETRY but does not define it with --retry")
+        elif window(d.group(1)) < MIN_WINDOW:
+            bad.append(f"{f}: CURL_RETRY retries for {window(d.group(1))} s, under {MIN_WINDOW} s")
     for i, line in enumerate(text.splitlines(), 1):
-        if INVOKE.search(line):
+        if INVOKE.search(line) and "$CURL_RETRY" not in line:
+            m = RETRY_N.search(line)
             if "--retry-delay" in line:
                 bad.append(f"{f}:{i}: --retry-delay switches curl off exponential backoff")
-            elif not HAS_RETRY.search(line) and "$CURL_RETRY" not in line:
-                bad.append(f"{f}:{i}: no --retry: {line.strip()}")
+            elif not m:
+                bad.append(f"{f}:{i}: no --retry N: {line.strip()}")
+            elif window(m.group(1)) < MIN_WINDOW and '-o "$tmp/payload"' not in line:
+                bad.append(f"{f}:{i}: --retry {m.group(1)} retries for "
+                           f"{window(m.group(1))} s, under {MIN_WINDOW} s")
         if f.endswith(".py"):
             if RAW_OPEN.search(line):
                 if not SANCTIONED.match(line):
@@ -740,9 +764,31 @@ for b in bad:
     print("      " + b)
 sys.exit(bool(bad))
 CURLGUARD
-  echo "ok    every network fetch in the tracked sources retries transient errors"
+}
+if curlguard; then
+  echo "ok    every network fetch in the tracked sources retries transient errors for >= 240 s"
 else
   echo "FAIL  a network fetch can still die on one transient error"; fail=1
 fi
+# Positive control for check 17: one planted defect per clause, each in its
+# own file, must be refused.
+mkdir -p "$work/curlguard"
+while IFS='|' read -r name planted; do
+  printf '%s\n' "$planted" > "$work/curlguard/$name"
+  if curlguard "$work/curlguard/$name" >/dev/null; then
+    echo "FAIL  positive control: check 17 accepted $name: $planted"; fail=1
+  else
+    echo "ok    positive control: check 17 refuses $name"
+  fi
+done <<'PLANTED'
+no-retry.sh|curl -fsSL https://example.invalid/x -o x
+retry-delay.sh|curl -fsSL https://example.invalid/x -o x --retry 8 --retry-delay 2
+short-retry.sh|curl -fsSL https://example.invalid/x -o x --retry 7
+short-shared.sh|CURL_RETRY="--retry 7"; curl -fsSL https://example.invalid/x $CURL_RETRY
+undefined-shared.sh|curl -fsSL https://example.invalid/x $CURL_RETRY
+raw-open.py|r = urllib.request.urlopen(req)
+bare-open.py|r = urlopen(req)
+import-open.py|from urllib.request import urlopen
+PLANTED
 
 exit $fail
