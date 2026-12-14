@@ -71,11 +71,19 @@ dpkg-deb --build /tmp/stale /tmp/stale.deb >/dev/null
 apt-get -qq install -y /tmp/stale.deb >/dev/null
 apt-get -qq update
 
-# Reproduce the reported failure first, or the upgrade below proves nothing.
-stale_cand=$(apt-cache policy gcc-17 | sed -n 's/^ *Candidate: //p')
-[ "$stale_cand" = "(none)" ] ||
-    fail "the stale pin should leave gcc-17 with no candidate, got '$stale_cand'"
-ok "control: the stale pin leaves gcc-17 uninstallable"
+# Reproduce the reported failure first, or the upgrade below proves nothing:
+# without the 100 stanza, the -1 catch-all vetoes the nightly. Debian sid ships
+# its own gcc-17 since 17-20261212-1 (issue 13), so a candidate of "(none)"
+# can no longer be the signal: the check reads the nightly's own priority.
+# A simulated install cannot be the signal either: apt installs a -1 version
+# when the request names it (gcc-17=VERSION), so only the policy table shows
+# the veto. madison lists every version in the sources, a vetoed one included.
+nightly=$(apt-cache madison gcc-17 | awk '$3 ~ /^17~trunk[0-9]{8}$/ {print $3; exit}')
+[ -n "$nightly" ] || fail "no source lists a 17~trunkYYYYMMDD gcc-17"
+prio() { apt-cache policy gcc-17 | awk -v v="$nightly" '$1 == v {print $2; exit}'; }
+[ "$(prio)" = -1 ] ||
+    fail "the stale pin should veto gcc-17 $nightly at -1, got '$(prio)'"
+ok "control: the stale pin vetoes gcc-17 $nightly at -1"
 
 apt-get -qq install -y --only-upgrade diamondinoia-apt >/dev/null
 have=$(dpkg-query -W -f '${Version}' diamondinoia-apt)
@@ -101,15 +109,20 @@ PIN
 ok "pinned at 100"
 apt-get -qq update
 
-echo "== gcc-17 resolves from this repository while Debian has no such package"
+# The 100 pin defers to the distribution: Debian's gcc-17 is the candidate
+# when sid ships one, the nightly only when it does not.
+echo "== gcc-17 defers to Debian's own package, the nightly otherwise"
 apt-cache policy gcc-17
+[ "$(prio)" = 100 ] || fail "apt holds gcc-17 $nightly at '$(prio)', not 100"
+ok "apt holds gcc-17 $nightly at 100"
 cand=$(apt-cache policy gcc-17 | sed -n 's/^ *Candidate: //p')
-[[ $cand =~ ^17~trunk[0-9]{8}$ ]] ||
-    fail "candidate is '$cand', not a 17~trunkYYYYMMDD version"
-ok "candidate is the nightly"
+debian=$(apt-cache madison gcc-17 | awk '$3 !~ /^17~trunk/ {print $3; exit}')
+[ "$cand" = "${debian:-$nightly}" ] ||
+    fail "candidate is '$cand', not '${debian:-$nightly}'"
+ok "candidate is $cand"
 
-echo "== install, with signature verification left on"
-apt-get install -y gcc-17
+echo "== install the nightly, with signature verification left on"
+apt-get install -y gcc-17="$nightly"
 # A symlink on PATH proves only that a name exists. Running each one proves
 # the target behind it is present and can start, which is what catches a tool
 # the payload dropped or one that cannot find its own runtime.
