@@ -385,7 +385,7 @@ PY
     done < "$work/payloads.map" > "$work/payloads.sums"
     while IFS=$'\t' read -r name url sha asset; do
         [ -f "$work/payloads/$asset" ] ||
-            curl -fsSL "${auth[@]+"${auth[@]}"}" "$url" -o "$work/payloads/$asset" --retry 8 &
+            curl -fsSL "${auth[@]+"${auth[@]}"}" "$url" -o "$work/payloads/$asset" --retry 8 --retry-all-errors &
     done < "$work/payloads.map"
     wait
     sha256sum -c "$work/payloads.sums" > /dev/null || {
@@ -415,7 +415,7 @@ if [ -n "$asset" ] && [ -f "/payloads/$asset" ]; then
     cp "/payloads/$asset" "$out"
     exit 0
 fi
-exec /usr/bin/curl -fsSL "$url" -o "$out" --retry 8
+exec /usr/bin/curl -fsSL "$url" -o "$out" --retry 8 --retry-all-errors
 SH
 chmod 755 "$work/lib/curl-shim"
 

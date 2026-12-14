@@ -153,7 +153,7 @@ import json
 meta = json.load(open('$root/mirror-manifest.json'))['meta']
 print(f\"https://github.com/{meta['repo']}/releases/download/{meta['release']}/$asset\")")
   echo "==> fetch $asset"
-  curl -fsSL -o "$out.part" "$url" --retry 8
+  curl -fsSL -o "$out.part" "$url" --retry 8 --retry-all-errors
   echo "$want  $out.part" | sha256sum -c --status - || {
     echo "FAIL  $asset: mirrored bytes no longer match the manifest sha256"
     exit 1; }

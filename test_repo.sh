@@ -176,6 +176,56 @@ else
   echo "FAIL  transient control: a host flaking with 504s reads as a dead payload"; fail=1
 fi
 
+# Reset control for check 17: a host reset the connection mid-body on
+# android-studio's payload (curl: (56)), and plain --retry does not retry
+# that. A loopback server resets the first GET after 10 of 100 body bytes,
+# then serves the whole body. The download flags check 17 requires must get
+# all 100 bytes on a retry; plain --retry 8 must fail, or the server reset
+# nothing.
+if python3 - "$work/reset.out" <<'RESET'; then
+import http.server, socket, struct, subprocess, sys, threading
+
+hits = {"n": 0}
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        hits["n"] += 1
+        self.send_response(200)
+        self.send_header("Content-Length", "100")
+        self.end_headers()
+        if hits["n"] <= 2:  # one reset for each of the two calls
+            self.wfile.write(b"x" * 10)
+            self.wfile.flush()
+            # SO_LINGER 0: close() sends RST, which curl reads as error 56
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                                       struct.pack("ii", 1, 0))
+            self.connection.close()
+            self.close_connection = True
+        else:
+            self.wfile.write(b"x" * 100)
+    def log_message(self, *a):
+        pass
+
+srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+url = "http://127.0.0.1:%d/payload" % srv.server_address[1]
+out = sys.argv[1]
+def get(*flags):
+    return subprocess.run(["curl", "-fsSL", url, "-o", out, *flags],
+                          capture_output=True).returncode
+plain = get("--retry", "8")
+full = get("--retry", "8", "--retry-all-errors")
+size = len(open(out, "rb").read())
+srv.shutdown()
+print(f"      plain --retry exit {plain}; with --retry-all-errors exit {full}, "
+      f"{size} bytes, {hits['n']} GETs in all")
+sys.exit(0 if plain != 0 and full == 0 and size == 100 and hits["n"] == 3 else 1)
+RESET
+  echo "ok    reset control: a reset mid-body fails plain --retry, --retry-all-errors rides it out"
+else
+  echo "FAIL  reset control: a connection reset mid-body still fails the download"; fail=1
+fi
+
 # Check 4. Every Filename in the index has to survive the release host, which
 # rewrites a character it dislikes and leaves the index pointing at a 404. The
 # published index is never fetched here, so this is the only place that catches
@@ -698,10 +748,12 @@ fi
 # whose N gives curl's 1 s doubling backoff less than 240 s (N < 8).
 # --retry-delay would switch curl off that backoff, so a line carrying it
 # fails too. The shared $CURL_RETRY form passes only where the file defines
-# it with a literal that obeys the same window. A postinst payload fetch
-# (-o "$tmp/payload") is exempt from the window: build.py bakes it into every
-# published deb, and a new byte there re-uploads each asset at its old
-# version. A Python file that opens a URL with a bare urllib.request.urlopen(
+# it with a literal that obeys the same window. A curl that writes a body to
+# a file (-o FILE other than /dev/null, or -O) must also carry
+# --retry-all-errors: plain --retry skips a connection reset mid-body
+# (curl: (56), android-studio's postinst on run 49399110986). curl deletes a
+# partial file before it retries; output to a pipe gets no such reset, so a
+# curl to stdout keeps plain --retry. A Python file that opens a URL with a bare urllib.request.urlopen(
 # instead of the shared build.urlopen retry helper fails, and so do a bare
 # urlopen( call and an import of urlopen; the only exempt form is the opener
 # assignment `= lambda PARAM: urllib.request.urlopen(` the fetchers pass to
@@ -714,6 +766,7 @@ import os, re, subprocess, sys
 
 INVOKE = re.compile(r"^\s*(?:-?\s*run:\s*)?(?:if\s+)?curl -|\$\((?:if\s+)?curl -|exec\s+/usr/bin/curl -")
 RETRY_N = re.compile(r"--retry\s+([0-9]+)\b")
+TO_FILE = re.compile(r"\s-o\s+(?!/dev/null\b)\S|\s-[A-Za-z]*O\b")
 RAW_OPEN = re.compile(r"urllib\.request\.urlopen\(")
 SANCTIONED = re.compile(r"^\s*\w+\s*=\s*lambda\s+\w+\s*:\s*urllib\.request\.urlopen\(")
 BARE_OPEN = re.compile(r"(?<![\w.])urlopen\(")
@@ -747,9 +800,12 @@ for f in files:
                 bad.append(f"{f}:{i}: --retry-delay switches curl off exponential backoff")
             elif not m:
                 bad.append(f"{f}:{i}: no --retry N: {line.strip()}")
-            elif window(m.group(1)) < MIN_WINDOW and '-o "$tmp/payload"' not in line:
+            elif window(m.group(1)) < MIN_WINDOW:
                 bad.append(f"{f}:{i}: --retry {m.group(1)} retries for "
                            f"{window(m.group(1))} s, under {MIN_WINDOW} s")
+            elif TO_FILE.search(line) and "--retry-all-errors" not in line:
+                bad.append(f"{f}:{i}: a download to a file without "
+                           f"--retry-all-errors dies on a connection reset")
         if f.endswith(".py"):
             if RAW_OPEN.search(line):
                 if not SANCTIONED.match(line):
@@ -789,6 +845,8 @@ undefined-shared.sh|curl -fsSL https://example.invalid/x $CURL_RETRY
 raw-open.py|r = urllib.request.urlopen(req)
 bare-open.py|r = urlopen(req)
 import-open.py|from urllib.request import urlopen
+no-all-errors.sh|curl -fsSL https://example.invalid/x -o x --retry 8
+no-all-errors-O.sh|curl -fsSLO https://example.invalid/x --retry 8
 PLANTED
 
 exit $fail

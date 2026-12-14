@@ -386,7 +386,7 @@ set -e
 [ "$1" = configure ] || exit 0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-curl -fsSL '{url}' -o "$tmp/payload" --retry 5
+curl -fsSL '{url}' -o "$tmp/payload" --retry 8 --retry-all-errors
 echo '{sha}  '"$tmp/payload" | sha256sum -c - >/dev/null
 """
 
