@@ -951,7 +951,8 @@ if direction == "forward":
     # gcc-16-base: fresh install only where the archive has none (trixie);
     # else the stub relations floor it at the live candidate C and apt must
     # upgrade any older installed base, dragging the runtime with it via its
-    # strict (= base) deps (the sid lockstep triple, measured).
+    # strict (= base) deps. The runtime moves to its own live candidate, which
+    # a newer gcc source can build; that candidate's strict deps come along.
     C = live_candidate("gcc-16-base")
     basev = installed.get("gcc-16-base")
     if C is None and basev is None:
@@ -959,9 +960,22 @@ if direction == "forward":
     elif C is not None and basev is not None and cmp(basev, "lt", C):
         upg.append("gcc-16-base")
         for m in LOCKSTEP:
-            mv = installed.get(m)
-            if mv is not None and mv != C:
-                upg.append(m)
+            mv, mc = installed.get(m), live_candidate(m)
+            if mv is None or mc is None or mv == mc:
+                continue
+            upg.append(m)
+            show = subprocess.run(["apt-cache", "show", f"{m}={mc}"],
+                                  capture_output=True, text=True,
+                                  check=True).stdout
+            dep = re.search(r"^Depends: (.*)$", show, re.M)
+            for dn, dv in re.findall(r"([^\s,|:]+)(?::\S+)? \(= ([^)]+)\)",
+                                     dep.group(1) if dep else ""):
+                if dn == "gcc-16-base":
+                    continue
+                if dn not in installed:
+                    inst.append(dn)
+                elif installed[dn] != dv:
+                    upg.append(dn)
     print(json.dumps({"inst": sorted(set(inst)), "upg": sorted(set(upg)),
                       "remv": []}))
 else:
