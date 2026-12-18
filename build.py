@@ -1978,6 +1978,20 @@ def selftest() -> int:
         rx = re.compile(default_asset("t", {"install": install})["asset"])
         got = [n for n in [want, *misses] if rx.match(n)]
         expect(f"default_asset {install} picks only {want}", got == [want], str(got))
+    # Control: with any one clause cut out, a planted miss gets through, so
+    # every clause is load-bearing and the checks above can fail.
+    noise, arch = r"(?!.*(?:musl|debug|dbgsym))", r"(?=.*(?:x86[_-]64|amd64|x64))"
+    cuts = {"member": [noise, arch, r"(?=.*linux)", r"\.(?:tar\.gz|tgz|tar\.xz|zip)$"],
+            "deb": [noise, arch, r"\.deb$"],
+            "passthrough": [(r"^t_", r"^.*?_"), (f"(?:{ARCH}|all)", r"[^.]+"), r"\.deb$"]}
+    for install, edits in cuts.items():
+        want, misses = cases[install]
+        rx = default_asset("t", {"install": install})["asset"]
+        for old, new in (e if isinstance(e, tuple) else (e, "") for e in edits):
+            cut = rx.replace(old, new)
+            got = [n for n in [want, *misses] if re.match(cut, n)]
+            expect(f"control: default_asset {install} without {old!r} admits a miss",
+                   cut != rx and got != [want], str(got))
     pt = default_asset("t", {"install": "passthrough"})
     expect("default_asset passthrough reads the version, takes _all",
            re.match(pt["version_re"], "t_0.5+d1_all.deb")[1] == "0.5+d1")
@@ -1999,6 +2013,10 @@ def selftest() -> int:
         expect(f"android-studio text_re reads the {name} row",
                m is not None and (m["file"], m["sha"], m["ver"]) == (f, sha, ver),
                str(m and m.groupdict()))
+    # Control: the pre-fix name class misses the patch row (`row`, last above).
+    old = spec["text_re"].replace("[a-z0-9-]+", "[a-z0-9]+")
+    expect("control: the pre-fix android-studio text_re misses the patch row",
+           old != spec["text_re"] and re.search(old, row) is None)
 
     print("selftest:", "clean" if rc == 0 else "FAILURES above")
     return rc
