@@ -237,9 +237,28 @@ def older_release(name: str, spec: dict, latest: dict,
     return release, [a for a in release["assets"] if rx.match(a["name"])]
 
 
+def default_asset(name: str, spec: dict) -> dict:
+    """The `asset` (and `version_re`) a release entry gets when it names none.
+
+    A passthrough asset follows Debian's name_version_arch.deb. Anything else
+    is the one x86-64 file of the install's type; checksums and signatures
+    never end in that type, so only musl and debug builds need excluding. A
+    release where two files still match fails the build in resolve()."""
+    if "asset" in spec:
+        return {}
+    if spec["install"] == "passthrough":
+        rx = rf"^{re.escape(name)}_([^_]+)_(?:{ARCH}|all)\.deb$"
+        return {"asset": rx, "version_re": rx}
+    kind = (r".*\.deb" if spec["install"] == "deb"
+            else r"(?=.*linux).*\.(?:tar\.gz|tgz|tar\.xz|zip)")
+    return {"asset": rf"(?i)^(?!.*(?:musl|debug|dbgsym))"
+                     rf"(?=.*(?:x86[_-]64|amd64|x64)){kind}$"}
+
+
 def resolve(name: str, spec: dict) -> dict:
     """Current version, payload URL and, where the publisher gives one, its hash."""
     if "repo" in spec:
+        spec = {**spec, **default_asset(name, spec)}
         endpoint = (f"{API}/repos/{spec['repo']}/releases/tags/{spec['tag']}"
                     if "tag" in spec
                     else f"{API}/repos/{spec['repo']}/releases/latest")
@@ -1935,6 +1954,35 @@ def selftest() -> int:
                f"got={got!r} calls={len(calls)}")
     finally:
         time.sleep = real_sleep
+
+    # --- default_asset: each install type picks exactly the one right file out
+    # of a release that plants a miss for every clause (arch, linux, musl/debug,
+    # extension, and for passthrough the package name).
+    cases = {
+        "member": ("t-1.0-x86_64-unknown-linux-gnu.tar.gz",
+                   ["t-1.0-x86_64-unknown-linux-musl.tar.gz",
+                    "t-1.0-aarch64-unknown-linux-gnu.tar.gz",
+                    "t-1.0-x86_64-apple-darwin.tar.gz", "t-x86_64-windows.zip",
+                    "t-1.0-x86_64-unknown-linux-gnu.tar.gz.sha256",
+                    "t-linux-x86_64-debug.tar.gz", "t-linux-x86_64.AppImage"]),
+        "tree": ("T_Linux_amd64.zip",
+                 ["T_Linux_arm64.zip", "T_Darwin_amd64.zip", "T_Linux_amd64.zip.sig"]),
+        "deb": ("t-1.0-x86_64-unknown-linux-gnu.deb",
+                ["t-1.0-aarch64-unknown-linux-gnu.deb", "t-1.0-x86_64.rpm",
+                 "t-dbgsym_1.0_amd64.deb", "t-1.0-x86_64-unknown-linux-musl.deb"]),
+        "passthrough": ("t_1.0+d2_amd64.deb",
+                        ["t_1.0+d2_arm64.deb", "t-dkms_1.0+d2_amd64.deb",
+                         "t_1.0+d2_amd64.deb.sha256"]),
+    }
+    for install, (want, misses) in cases.items():
+        rx = re.compile(default_asset("t", {"install": install})["asset"])
+        got = [n for n in [want, *misses] if rx.match(n)]
+        expect(f"default_asset {install} picks only {want}", got == [want], str(got))
+    pt = default_asset("t", {"install": "passthrough"})
+    expect("default_asset passthrough reads the version, takes _all",
+           re.match(pt["version_re"], "t_0.5+d1_all.deb")[1] == "0.5+d1")
+    expect("an explicit asset wins over the default",
+           default_asset("t", {"install": "deb", "asset": "x"}) == {})
 
     # --- android-studio's oracle: the download-page row as Google prints it,
     # for a plain and a patch release (issue 16: "-patch1" broke the match).

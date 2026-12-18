@@ -43,9 +43,13 @@ Append a block to `packages.toml`. `install` picks the shape:
     passthrough  serve a fork-built .deb bit-identical, keeping its maintainer
                  scripts
 
-The version resolves from a GitHub release (`repo` + `asset`), a JSON feed
+The version resolves from a GitHub release (`repo`), a JSON feed
 (`json` + `json_path` + `version_re`), a text page (`text` + `text_re`), or a
-redirect target (`url` + `version_re`). A `repo` must be public: the nightly
+redirect target (`url` + `version_re`). A release entry needs no `asset`: a
+passthrough takes `<name>_<version>_(amd64|all).deb` and the newest version,
+anything else the one x86-64 Linux file of its install type, never a musl or
+debug build. Set `asset` (and `version_re`) only when that default matches
+more than one file; the build fails then. A `repo` must be public: the nightly
 reads it with the workflow's `GITHUB_TOKEN`, and that token gets a 404 from a
 private repository. When an upstream read fails, the nightly keeps the last
 published .deb and fails at the end. `defer_to_debian = true` moves the name
