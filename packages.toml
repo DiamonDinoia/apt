@@ -116,10 +116,11 @@ wm_class = "jetbrains-clion"
 # Google runs no apt repository and Debian does not package the IDE. The
 # download page is the version oracle: its Linux row prints the tarball's
 # SHA-256 beside the name, and the agree-button link carries the version.
+# A patch release names the file android-studio-<name>-patchN-linux.tar.gz.
 [android-studio]
 install = "tree"
 text = "https://developer.android.com/studio"
-text_re = '(?s)>(?P<file>android-studio-[a-z0-9]+-linux\.tar\.gz)</button>\s*</td>\s*<td>[^<]*</td>\s*<td>(?P<sha>[0-9a-f]{64})</td>.*?href="(?P<url>https://[^"]+/ide-zips/(?P<ver>[0-9.]+)/(?P=file))"'
+text_re = '(?s)>(?P<file>android-studio-[a-z0-9-]+-linux\.tar\.gz)</button>\s*</td>\s*<td>[^<]*</td>\s*<td>(?P<sha>[0-9a-f]{64})</td>.*?href="(?P<url>https://[^"]+/ide-zips/(?P<ver>[0-9.]+)/(?P=file))"'
 url = "{url}"
 version = "{ver}"
 launcher = ["bin/studio", "bin/studio.sh"]

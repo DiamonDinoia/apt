@@ -1936,6 +1936,22 @@ def selftest() -> int:
     finally:
         time.sleep = real_sleep
 
+    # --- android-studio's oracle: the download-page row as Google prints it,
+    # for a plain and a patch release (issue 16: "-patch1" broke the match).
+    spec = tomllib.loads((ROOT / "packages.toml").read_text())["android-studio"]
+    sha = "f2f7667e61226e0550d41f3382cd3da68774464b99146d5daa2e744bfda9cad9"
+    for name, ver in (("rabbit3", "2026.2.3.6"),
+                      ("rabbit3-patch1", "2026.2.3.7")):
+        f = f"android-studio-{name}-linux.tar.gz"
+        row = (f'<td>Linux<br>(64-bit)</td>\n<td>\n<button class="b"\n'
+               f'    >{f}</button>\n</td>\n<td>1.6 GB</td>\n<td>{sha}</td>\n'
+               f'<a href="https://edgedl.me.gvt1.com/android/studio/ide-zips/'
+               f'{ver}/{f}">')
+        m = re.search(spec["text_re"], row)
+        expect(f"android-studio text_re reads the {name} row",
+               m is not None and (m["file"], m["sha"], m["ver"]) == (f, sha, ver),
+               str(m and m.groupdict()))
+
     print("selftest:", "clean" if rc == 0 else "FAILURES above")
     return rc
 
