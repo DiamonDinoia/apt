@@ -884,6 +884,10 @@ SONAME_PACKAGES = {
     "libisl.so.23": "libisl23",
     "libcloog-isl.so.4": "libcloog-isl4",
     "libfl.so.2": "libfl2",
+    # the gdb that the gcc-11 cross payloads bundle
+    "libncurses.so.6": "libncurses6",
+    "libncursesw.so.6": "libncursesw6",
+    "libtinfo.so.6": "libtinfo6",
 }
 # Sonames the payload ships for its own tools; they resolve from the payload
 # lib dir (or not at all: the go helpers have no rpath, see

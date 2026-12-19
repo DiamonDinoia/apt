@@ -629,16 +629,6 @@
         "measured": "2026-09-07",
         "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran NEEDs the payload's own libquadmath Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
       },
-      "gcc-11-powerpc64-linux-gnu": {
-        "files": [
-          [
-            "powerpc64-unknown-linux-gnu-gdb",
-            "libncursesw.so.6"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: the bundled gdb links libncursesw.so.6 which the bundle Depends do not carry (the cross gdb is a payload extra, not a driver dep) Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
       "gcc-12": {
         "files": [
           [
