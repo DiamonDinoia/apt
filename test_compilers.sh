@@ -33,13 +33,15 @@
 #                 L1-limited entry unexpectedly compiling C++ fails the run
 #                 (the recorded policy row is stale — re-trial with
 #                 --remeasure).
-#   ldd model     the expected-unresolved (basename, soname) set is derived
-#                 from the dump-spec: payload-internal sonames cross the
-#                 payload's Go-helper basenames (build.py's GO_LIBGO class
-#                 table is the home of the go-libgo class), plus the measured
-#                 clang-trunk runtime rows recorded under exceptions.json
-#                 cutoff.ldd. Equality is exact; relpaths are reduced to
-#                 basenames in the comparator.
+#   ldd model     ldd_sweep.sh: a payload shared object resolves with its
+#                 own directory first (the documented -Wl,-rpath), an
+#                 executable against the system only. The expected-unresolved
+#                 (basename, soname) set is derived from the dump-spec:
+#                 payload-internal sonames cross the payload's Go-helper
+#                 basenames (build.py's GO_LIBGO class table is the home of
+#                 the go-libgo class), plus the rows recorded under
+#                 exceptions.json cutoff.ldd. Equality is exact; relpaths are
+#                 reduced to basenames in the comparator.
 #   Cutoff        exceptions.json's top-level keys stay {cutoff, relr,
 #                 schema} (S6's ctl_exceptions enforces exactly those);
 #                 "cutoff" is this harness's write area, "relr" is S6's and
@@ -52,10 +54,9 @@
 #                 Entries under the policy bound run at the policy level with
 #                 the both-directions probes above.
 #                 "ldd": bundle -> {files: [[basename, soname]...], measured,
-#                 reason} = measured payload-runtime sonames that no Depends
-#                 can resolve (clang-trunk's rpath-less libc++/libc++abi/
-#                 libunwind chain; the payload's ompd gdb plugin needs
-#                 libpython3.10, which no baseline ships). This is build.py's
+#                 reason} = payload-runtime sonames that neither the payload
+#                 nor a Depends supplies (libc++ needs libatomic; the ompd
+#                 gdb plugin needs a libpython no baseline ships). This is build.py's
 #                 documented handover: "S4's ldd sweep classifies them".
 #                 "install_refusals": bundle -> {baselines, measured, reason,
 #                 signature, version} = the Breaks-window class: sid/trixie's
@@ -595,26 +596,12 @@ note "ok    launcher + $linked/$planned links resolve into $PREFIX and run"
 du -sh "$PREFIX" | awk '{print "ok    payload on disk: " $1}' >> "$out/report"
 
 # bin/ accounting and ldd sweep inputs; both are compared host-side, where
-# the comparators sit next to their controls. The sweep's process-substitution
-# input keeps the loop in THIS shell (a pipeline's subshell would swallow the
-# seen counter); ldd gets dead stdin so it can never eat the find stream,
-# and seen==total makes any such truncation loud instead of silent.
+# the comparators sit next to their controls. ldd_sweep.sh owns the sweep and
+# its model: a payload shared object resolves with its own directory first.
 (cd "$PREFIX/bin" && find . -maxdepth 1 -mindepth 1 \( -type f -o -type l \) \
    -printf '%f\n') | sort > "$out/bin.present"
-total=$(find "$PREFIX" -type f \( -perm -u+x -o -name '*.so*' \) -printf 'x' |
-        wc -c)
-seen=0
-while IFS= read -r -d '' f; do
-  seen=$((seen + 1))
-  r=$(ldd "$f" </dev/null 2>/dev/null) || r=
-  printf '%s\n' "$r" |
-    awk -v f="${f#"$PREFIX"/}" '/not found/{ print f "\t" $1 }'
-done < <(find "$PREFIX" -type f \( -perm -u+x -o -name '*.so*' \) -print0) \
-  > "$out/.ldd.raw"
-sort -o "$out/ldd.pairs" "$out/.ldd.raw"
-rm -f "$out/.ldd.raw"
-[ "$seen" -eq "$total" ] ||
-  fail "ldd sweep covered $seen of $total payload paths — loop input eaten"
+/ldd-sweep "$PREFIX" > "$out/ldd.pairs" ||
+  { rm -f "$out/ldd.pairs"; fail "the ldd sweep did not finish"; }
 
 cat > /tmp/hello.c <<'C'
 #include <stdio.h>
@@ -1073,6 +1060,7 @@ job() { # $1 bundle $2 baseline
   "$engine" run --rm -i \
     -v "$repo:/repo:ro" \
     -v "$d/cfg:/cfg:ro" -v "$d/out:/out" \
+    -v "$root/ldd_sweep.sh:/ldd-sweep:ro" \
     "debian:$base" bash -o pipefail -s < "$tmp/job.sh" \
     > "$d/out/container.log" 2>&1
   return 0  # the verdict comes from /out files, not podman's rc

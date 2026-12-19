@@ -11,10 +11,11 @@ bit-identical, because their maintainer scripts are the package.
 ## Contents
 
 Compiler bundles under Debian's own names (`gcc-16`, `clang-19`, the cross
-variants). Binaries a bundle produces may need the matching runtime, because
-that lives in the payload rather than in Debian. Either pass
+variants). Binaries a bundle produces need the runtime of that bundle, because
+Debian's runtime can be older than the compiler. Either pass
 `-Wl,-rpath,/opt/gcc-17/lib64` or link the runtime statically with
-`-static-libstdc++`.
+`-static-libstdc++ -static-libgcc`. With `-static-libstdc++` alone, a gcc-17
+binary can need a `libgcc_s` symbol version that Debian does not have yet.
 
 The wrappers and the fork-built debs:
 

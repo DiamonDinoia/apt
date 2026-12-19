@@ -293,61 +293,35 @@
       }
     },
     "ldd": {
-      "clang-12": {
-        "files": [
-          [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 12 bundles libc++ without rpath to its libc++abi. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
       "clang-13": {
         "files": [
           [
             "libc++.so.1.0",
             "libatomic.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 13 adds the libatomic dependency of libc++. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-14": {
         "files": [
           [
             "libc++.so.1.0",
             "libatomic.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 14 adds the libatomic dependency of libc++. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-15": {
         "files": [
           [
             "libc++.so.1.0",
             "libatomic.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libompd.so",
-            "libomp.so"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 15's libompd needs libomp from the payload without rpath. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-16": {
         "files": [
@@ -356,20 +330,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libompd.so",
-            "libomp.so"
-          ],
-          [
             "ompdModule.so",
             "libpython3.8.so.1.0"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 16's ompd gdb plugin NEEDs libpython3.8 which no baseline ships. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.8, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-17": {
         "files": [
@@ -378,20 +344,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libompd.so",
-            "libomp.so"
-          ],
-          [
             "ompdModule.so",
             "libpython3.8.so.1.0"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 17's ompd gdb plugin NEEDs libpython3.8 which no baseline ships. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.8, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-18": {
         "files": [
@@ -400,28 +358,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
-            "libc++abi.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
-            "libompd.so",
-            "libomp.so"
-          ],
-          [
             "ompdModule.so",
             "libpython3.8.so.1.0"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 18 builds the libc++/libc++abi stack against libunwind without rpath. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.8, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-19": {
         "files": [
@@ -430,24 +372,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
-            "libc++abi.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
             "ompdModule.so",
             "libpython3.8.so.1.0"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 19 builds the libc++/libc++abi stack against libunwind without rpath. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.8, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-20": {
         "files": [
@@ -456,24 +386,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
-            "libc++abi.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
             "ompdModule.so",
             "libpython3.10.so.1.0"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 20's ompd gdb plugin NEEDs libpython3.10 which no baseline ships. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.10, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-21": {
         "files": [
@@ -482,24 +400,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
-            "libc++abi.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
             "ompdModule.so",
             "libpython3.10.so.1.0"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 21's ompd gdb plugin NEEDs libpython3.10 which no baseline ships. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.10, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-22": {
         "files": [
@@ -508,24 +414,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
-            "libc++abi.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
             "ompdModule.so",
             "libpython3.10.so.1.0"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 22's ompd gdb plugin NEEDs libpython3.10 which no baseline ships. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.10, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-23": {
         "files": [
@@ -534,24 +428,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
-            "libc++abi.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
             "ompdModule.so",
             "libpython3.10.so.1.0"
           ]
         ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 23's ompd gdb plugin NEEDs libpython3.10 which no baseline ships. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.10, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       },
       "clang-24": {
         "files": [
@@ -560,152 +442,12 @@
             "libatomic.so.1"
           ],
           [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ],
-          [
-            "libc++.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
-            "libc++abi.so.1.0",
-            "libunwind.so.1"
-          ],
-          [
             "ompdModule.so",
             "libpython3.10.so.1.0"
           ]
         ],
-        "measured": "2026-11-01",
-        "reason": "clang-trunk payload runtime libs that no Depends can resolve, measured by S4's sweep on debian:sid after install with the bundle's declared Depends: the payload's libc++/libc++abi are linked against libunwind.so.1 with no rpath (upstream LLVM builds them so, and libc++.so.1.0 also NEEDs libatomic.so.1 from the gcc runtime tree, which the bundle's Depends (rightly: the compiler itself never runs it) do not carry; a user links these only by opting into the payload's own C++ runtime), and share/gdb/python/ompd/ompdModule.so NEEDs libpython3.10.so.1.0, a soname no sid/trixie package ships. Asserted both directions: a surprise not-found fails the matrix as hard as one of these unexpectedly resolving."
-      },
-      "clang-4.0": {
-        "files": [
-          [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 4.0 bundles libc++ without rpath to its libc++abi. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "clang-5": {
-        "files": [
-          [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 5 bundles libc++ without rpath to its libc++abi. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "clang-6": {
-        "files": [
-          [
-            "libc++.so.1.0",
-            "libc++abi.so.1"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "payload-internal runtime-lib chain that ldd cannot resolve from the system loader path: the payload ships libc++/libc++abi (and friends) without rpath entries, so the chain resolves only when a user opts into the payload's own C++ runtime; clang 6 bundles libc++ without rpath to its libc++abi. Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-10": {
-        "files": [
-          [
-            "libgfortran.so.5.0.0",
-            "libquadmath.so.0"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran NEEDs the payload's own libquadmath Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-11": {
-        "files": [
-          [
-            "libgfortran.so.5.0.0",
-            "libquadmath.so.0"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran NEEDs the payload's own libquadmath Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-12": {
-        "files": [
-          [
-            "libgfortran.so.5.0.0",
-            "libquadmath.so.0"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran NEEDs the payload's own libquadmath Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-4.1": {
-        "files": [
-          [
-            "libmpfr.so.1.2.2",
-            "libgmp.so.3"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libmpfr.so.1.2.2 NEEDs the payload's own libgmp.so.3 Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-4.9": {
-        "files": [
-          [
-            "libgfortran.so.3.0.0",
-            "libquadmath.so.0"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran NEEDs the payload's own libquadmath Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-5": {
-        "files": [
-          [
-            "libgfortran.so.3.0.0",
-            "libquadmath.so.0"
-          ],
-          [
-            "libgomp-plugin-host_nonshm.so.1.0.0",
-            "libgomp.so.1"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran -> payload libquadmath; the host_nonshm gomp plugin -> payload libgomp Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-7": {
-        "files": [
-          [
-            "libgfortran.so.4.0.0",
-            "libquadmath.so.0"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran NEEDs the payload's own libquadmath Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-8": {
-        "files": [
-          [
-            "libgfortran.so.5.0.0",
-            "libquadmath.so.0"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran NEEDs the payload's own libquadmath Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
-      },
-      "gcc-9": {
-        "files": [
-          [
-            "libgfortran.so.5.0.0",
-            "libquadmath.so.0"
-          ],
-          [
-            "libgphobos.so.76.0.3",
-            "libgdruntime.so.76"
-          ]
-        ],
-        "measured": "2026-09-07",
-        "reason": "gcc era stables ship their Fortran/Go/OpenMP support libs without rpath to their vendored siblings: libgfortran -> payload libquadmath; libgphobos -> payload libgdruntime Asserted both directions on sid and trixie; measured in validate-compilers run 34170237545 (debian:sid@sha256:3014a9a92a183084b82c9cf282d84f6feb39fcff6760cfc38b8c18ef79f1d67a, debian:trixie@sha256:6788062a1b42ac281f053ac876170b79a3eaed5d61383b8ed7eaca6c6965f3b1)."
+        "measured": "2026-12-19",
+        "reason": "libc++.so.1.0 NEEDs libatomic.so.1, which the payload does not ship and the bundle's Depends do not carry: the compiler itself never loads libc++; the ompd gdb plugin ompdModule.so NEEDs libpython3.10, which no baseline ships. Asserted both directions; measured in validate-compilers run 50489863982 on debian:sid and debian:trixie."
       }
     },
     "link_version_rc": {

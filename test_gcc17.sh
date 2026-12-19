@@ -31,7 +31,9 @@ s = json.loads(subprocess.run(['python3', 'build.py', '--dump-spec'],
 links = s['bundles']['gcc-17']['links']
 print(' '.join(links) + chr(9) + ' '.join(t.split('/')[-1] for t in links.values()))")
 
-"$engine" run --rm -i debian:sid bash -s "$boot" "$links" "$targets" <<'INNER'
+root=$(cd "$(dirname "$0")" && pwd)
+"$engine" run --rm -i -v "$root/ldd_sweep.sh:/ldd-sweep:ro" \
+    debian:sid bash -s "$boot" "$links" "$targets" <<'INNER'
 set -euo pipefail
 boot=$1
 links=$2
@@ -165,23 +167,17 @@ ok "control: an unlinked tool is reported"
 # holding only what this package declares. The sweep therefore covers the whole
 # payload: libexec holds the binaries gccgo invokes for cgo, and nothing on
 # PATH would have shown them.
-unresolved() {          # libraries $1 needs that the container cannot supply
-    local out
-    # ldd answers non-zero for a script or a static object, which is a normal
-    # answer over a tree of mixed files, so the verdict is the text it prints.
-    out=$(ldd "$1" 2>/dev/null) || out=
-    printf '%s\n' "$out" | awk -v f="${1#/opt/gcc-17/}" '/not found/{ print f, $1 }'
-}
-missing=$(find /opt/gcc-17 -type f \( -perm -u+x -o -name '*.so*' \) |
-          while read -r f; do unresolved "$f"; done)
+# ldd_sweep.sh states the model: a payload shared object resolves with its
+# own directory first, as the documented -Wl,-rpath makes it.
+missing=$(/ldd-sweep /opt/gcc-17) || fail "the ldd sweep did not finish"
 
 # One class is accepted: go, gofmt and the binaries gccgo runs for cgo are
 # built against the payload's own libgo with no rpath to it, and a trunk
 # snapshot bumps that soname on its own schedule, so the pattern floats.
 # None is linked onto PATH and cgo does not work. Everything else has to
 # resolve against what this package declares.
-other=$(grep -v ' libgo\.so\.[0-9][0-9]*$' <<<"$missing") || other=
-[ -z "$other" ] || fail "unresolved shared libraries:$(printf '\n  %s' $other)"
+other=$(grep -vP '\tlibgo\.so\.\d+$' <<<"$missing") || other=
+[ -z "$other" ] || fail "unresolved shared libraries:"$'\n'"$(sed 's/^/  /' <<<"$other")"
 ok "every payload object resolves apart from the Go helpers"
 
 # Control: those Go helpers are permanently unresolvable, so a sweep that
@@ -189,7 +185,7 @@ ok "every payload object resolves apart from the Go helpers"
 # the soname move with the daily snapshot, the tripwire is the class going
 # silent. It runs on the same find and the same loop as the check above,
 # not on a separate call.
-n=$(grep -c ' libgo\.so\.[0-9][0-9]*$' <<<"$missing") || n=0
+n=$(grep -cP '\tlibgo\.so\.\d+$' <<<"$missing") || n=0
 [ "$n" -ge 1 ] ||
     fail "control: the sweep reports no Go helpers, so it can no longer see them"
 ok "control: the sweep still reports $n unresolvable Go helpers"
@@ -201,19 +197,24 @@ dv=$(gcc-17 -dumpversion)
 ok "-dumpversion is $(gcc-17 -dumpversion)"
 
 echo "== it compiles and the program produces the right answer"
+# The README's static route. std::to_string reaches __gcc_ltoa, which trunk
+# 20261219 added to libgcc_s under GCC_17.0.0: with -static-libstdc++ alone the
+# binary needs that node from sid's libgcc_s and does not start (issue 17).
 cat > /tmp/t.cpp <<'CPP'
 #include <cstdio>
 #include <numeric>
+#include <string>
 #include <vector>
 constexpr int sum(int n) { std::vector<int> v(n); std::iota(v.begin(), v.end(), 1);
                            return std::accumulate(v.begin(), v.end(), 0); }
 static_assert(sum(100) == 5050, "constexpr vector is broken");
-int main() { std::printf("%d\n", sum(100)); }
+int main() { std::puts(std::to_string(long(sum(100))).c_str()); }
 CPP
-g++-17 -std=c++26 -O2 -o /tmp/t /tmp/t.cpp -static-libstdc++ || fail "g++-17 could not compile"
+g++-17 -std=c++26 -O2 -o /tmp/t /tmp/t.cpp -static-libstdc++ -static-libgcc ||
+    fail "g++-17 could not compile"
 out=$(/tmp/t)
 [ "$out" = 5050 ] || fail "program printed '$out', expected 5050"
-ok "g++-17 -std=c++26 compiles and the binary prints 5050"
+ok "g++-17 -std=c++26 -static-libstdc++ -static-libgcc compiles and the binary prints 5050"
 
 cat > /tmp/t.f90 <<'F90'
 program p
