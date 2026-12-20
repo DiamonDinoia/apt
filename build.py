@@ -68,7 +68,7 @@ canonical JSON (indent=2, sort_keys, trailing newline) — THE test interface:
             links {debian name -> payload path}, launcher [candidates],
     link_exclusions {payload bin name: {class, reason}},
     links_absent {tool table name: reason} (era gaps: payload lacks the tool),
-    depends (final Debian Depends list), unmatched_sonames,
+    depends (final Debian Depends list),
     payload_internal_sonames, pcr {provides {name: constraint}, conflicts[],
     replaces[]} | "none", prefix, strip
     Pending entries carry name/state/pin and the static catalog fields only.
@@ -99,10 +99,10 @@ Bundle internals (settled; do not relitigate):
             libxml2 added when the payload ships gcobol (libgcobol objects
             link unversioned libxml2 — the gcc-17 incident); binutils (native)
             or binutils-<triplet> (cross) only when the payload carries no
-            binutils itself. Unmapped sonames land in unmatched_sonames and
-            are omitted from Depends (S4's ldd sweep classifies them);
-            payload-internal sonames (libgo.so.N, libclang*/libLLVM*) land in
-            payload_internal_sonames.
+            binutils itself. Payload-internal sonames (libgo.so.N,
+            libclang*/libLLVM*, libomp*) land in payload_internal_sonames.
+            Any other unmapped soname fails the bundle, as dpkg-shlibdeps
+            fails on a library with no dependency information.
   P/C/R     per regime, shapes over the recorded Debian inventory (§8 of the
             plan): runtime-soname packages and *-base packages are denied —
             see DENY_RE; a computed set intersecting the deny shapes aborts
@@ -116,6 +116,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import hashlib
+import io
 import json
 import os
 import re
@@ -654,6 +655,7 @@ def build(name: str, spec: dict, info: dict, deb: Path) -> None:
     )
     run(["dpkg-deb", "--root-owner-group", "--build", str(tree), str(deb)])
     shutil.rmtree(tree)
+    refuse_republish(deb)
 
 
 def passthrough(name: str, info: dict) -> None:
@@ -684,6 +686,80 @@ def passthrough(name: str, info: dict) -> None:
         raise SystemExit(f"{name}: {info['source']!r} has characters a release "
                          "host may rewrite")
     shutil.copy(payload, OUT / info["source"])
+    refuse_republish(OUT / info["source"])
+
+
+def tree_content(data: Path, debian: Path) -> dict[str, bytes]:
+    """A package's content: its files and its control data, not its bytes.
+
+    Control data must count as content: a Depends edit or a conffile
+    membership change has to reach installed machines, which is exactly the
+    shape of change /etc cannot see. The Version line is excluded so an
+    unchanged rebuild does not bump itself."""
+    out = {str(p.relative_to(data)): p.read_bytes() for p in data.rglob("*")
+           if p.is_file()}
+    for p in debian.rglob("*"):
+        if not p.is_file():
+            continue
+        # dpkg generates md5sums when a deb is built, so it exists only on
+        # the published side of the comparison and would read as a change
+        # on every single build — a serial that ratchets nightly.
+        if p.name == "md5sums":
+            continue
+        content = p.read_bytes()
+        if p.name == "control":
+            content = b"".join(l for l in content.splitlines(keepends=True)
+                               if not l.startswith(b"Version:"))
+        out[f"DEBIAN/{p.name}"] = content
+    return out
+
+
+def deb_content(deb: Path) -> dict[str, bytes]:
+    with tempfile.TemporaryDirectory() as d:
+        run(["dpkg-deb", "-x", str(deb), f"{d}/x"])
+        run(["dpkg-deb", "-e", str(deb), f"{d}/e"])
+        return tree_content(Path(d, "x"), Path(d, "e"))
+
+
+def download_published(asset: dict, dest: Path) -> Path:
+    with urlopen(http(asset["browser_download_url"])) as r:
+        dest.write_bytes(r.read())
+    return dest
+
+
+# The repo release's asset listing, read once per main() run.
+_PUBLISHED: list[dict] | None = None
+
+
+def published_assets() -> list[dict]:
+    global _PUBLISHED
+    if _PUBLISHED is None:
+        try:
+            with urlopen(http(f"{API}/repos/{SELF}/releases/tags/repo")) as r:
+                _PUBLISHED = json.load(r)["assets"]
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise          # a 503 read as "nothing published" resets serials
+            _PUBLISHED = []    # no release yet: nothing is published
+    return _PUBLISHED
+
+
+def refuse_republish(deb: Path) -> None:
+    """dak's rule: a published version never changes (Developer's Reference
+    5.12.2.1). apt offers no upgrade at a version a machine holds, so new
+    content there reaches nobody who installed it. Equal content in other
+    bytes (a newer dpkg-deb) ships the published bytes; changed content is
+    refused, and the package needs a BINNMU entry."""
+    old = next((a for a in published_assets() if a["name"] == deb.name), None)
+    if old is None or old.get("digest") == f"sha256:{sha256_of(deb)}":
+        return
+    with tempfile.TemporaryDirectory() as d:
+        published = download_published(old, Path(d, deb.name))
+        if deb_content(published) == deb_content(deb):
+            shutil.copy(published, deb)
+            return
+    raise SystemExit(f"{deb.name} is published with other content; a changed "
+                     "package needs a new version: add a BINNMU entry")
 
 
 def content_version(pkg: str, tree: Path, suffix: str, floor: int = 0) -> str:
@@ -695,46 +771,15 @@ def content_version(pkg: str, tree: Path, suffix: str, floor: int = 0) -> str:
     whether this rebuild changed anything. The serial leads the version: a
     rotated key sorts below the key it replaces as often as above it.
     """
-    def payload(data: Path, debian: Path) -> dict[str, bytes]:
-        # Control data must count as content: a Depends edit or a conffile
-        # membership change has to reach installed machines, which is exactly
-        # the shape of change /etc cannot see. The Version line is excluded so
-        # an unchanged rebuild does not bump itself.
-        out = {str(p.relative_to(data)): p.read_bytes() for p in data.rglob("*")
-               if p.is_file()}
-        for p in debian.rglob("*"):
-            if not p.is_file():
-                continue
-            # dpkg generates md5sums when a deb is built, so it exists only on
-            # the published side of the comparison and would read as a change
-            # on every single build — a serial that ratchets nightly.
-            if p.name == "md5sums":
-                continue
-            content = p.read_bytes()
-            if p.name == "control":
-                content = b"".join(l for l in content.splitlines(keepends=True)
-                                   if not l.startswith(b"Version:"))
-            out[f"DEBIAN/{p.name}"] = content
-        return out
-
     rx = re.compile(rf"{pkg}_1\.(\d+)\+[0-9a-f]+_all\.deb")
-    try:
-        with urlopen(http(f"{API}/repos/{SELF}/releases/tags/repo")) as r:
-            assets = [a for a in json.load(r)["assets"] if rx.fullmatch(a["name"])]
-    except urllib.error.HTTPError as e:
-        if e.code != 404:
-            raise              # a 503 read as "nothing published" resets the serial
-        assets = []            # no release yet, so this is the first version
+    assets = [a for a in published_assets() if rx.fullmatch(a["name"])]
     if not assets:
         return f"1.{floor}+{suffix}"
 
     old = max(assets, key=lambda a: int(rx.fullmatch(a["name"])[1]))
     with tempfile.TemporaryDirectory() as d:
-        with urlopen(http(old["browser_download_url"])) as r:
-            Path(d, "old.deb").write_bytes(r.read())
-        run(["dpkg-deb", "-x", f"{d}/old.deb", f"{d}/x"])
-        run(["dpkg-deb", "-e", f"{d}/old.deb", f"{d}/e"])
-        changed = payload(Path(d, "x"), Path(d, "e")) != payload(tree, tree / "DEBIAN")
+        changed = deb_content(download_published(old, Path(d, "old.deb"))) \
+            != tree_content(tree, tree / "DEBIAN")
     serial = int(rx.fullmatch(old["name"])[1]) + changed
     return f"1.{max(serial, floor)}+{suffix}"
 
@@ -894,7 +939,8 @@ SONAME_PACKAGES = {
 # doc/maintaining.md). They
 # get their own dump-spec column rather than conflating with unmatched ones.
 PAYLOAD_INTERNAL_SONAME_RE = re.compile(
-    r"^(libgo\.so\.\d+|libclang[^/]*\.so.*|libLLVM[^/]*\.so.*|liblldb[^/]*\.so.*)$")
+    r"^(libgo\.so\.\d+|libclang[^/]*\.so.*|libLLVM[^/]*\.so.*|liblldb[^/]*\.so.*"
+    r"|libomp[^/]*\.so.*)$")
 
 # GNU triplet -> Debian arch, needed for the arch-spelled cross dev libs
 # (libgcc-14-dev-arm64-cross). Covers every triplet the catalog's cross
@@ -1244,8 +1290,8 @@ def version_corpus(series: str, upstream: str,
 
 
 def bundle_depends(analysis: dict, *, gcobol: bool, cross_triplet: str | None
-                   ) -> tuple[list[str], list[str], list[str]]:
-    """(depends, unmatched_sonames, payload_internal_sonames)."""
+                   ) -> tuple[list[str], list[str]]:
+    """(depends, payload_internal_sonames). An unmapped soname is fatal."""
     deps: set[str] = set()
     unmatched, internal = [], []
     for soname in analysis["needed"]:
@@ -1264,7 +1310,10 @@ def bundle_depends(analysis: dict, *, gcobol: bool, cross_triplet: str | None
         deps.add("libxml2")
     if not analysis["has_binutils"]:
         deps.add(f"binutils-{cross_triplet}" if cross_triplet else "binutils")
-    return sorted(deps), sorted(unmatched), sorted(internal)
+    if unmatched:
+        raise SystemExit(f"no Debian package for {sorted(unmatched)}: map them "
+                         "in SONAME_PACKAGES or PAYLOAD_INTERNAL_SONAME_RE")
+    return sorted(deps), sorted(internal)
 
 
 def bin_universe(analysis: dict) -> set[str]:
@@ -1362,6 +1411,28 @@ DRIFT_ADMITTED = {
 }
 
 
+# binNMUs (Developer's Reference 5.12.2.1): a package whose content changed
+# at an unchanged version gets +bN, which refuse_republish demands. The value
+# is the full version, so an entry fails the package once its base moves on.
+BINNMU = {
+    # ncurses Depends of the bundled gdb (issue 18)
+    "gcc-11-mips-linux-gnu": "11~ce11.2.0-1+b1",
+    "gcc-11-powerpc-linux-gnu": "11~ce11.2.0-1+b1",
+    "gcc-11-powerpc64-linux-gnu": "11~ce11.2.0-1+b1",
+    "gcc-11-powerpc64le-linux-gnu": "11~ce11.2.0-1+b1",
+}
+
+
+def binnmu(name: str, version: str) -> str:
+    pinned = BINNMU.get(name)
+    if pinned is None:
+        return version
+    if pinned.rpartition("+b")[0] != version:
+        raise SystemExit(f"{name}: BINNMU names {pinned}, but the version is "
+                         f"now {version}; drop the entry")
+    return pinned
+
+
 def version_drift(name: str, family: str, recorded: str, probed: str) -> bool:
     """True when the catalog-recorded and payload-probed versions genuinely
     disagree. LLVM 16 moved the resource dir to lib/clang/<major>/ (the
@@ -1420,7 +1491,7 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
         lp = plan_links(name, kind=kind, family_kind=family_kind,
                         series=series, catalog_triplet=triplet,
                         analysis=analysis)
-        deps, unmatched, internal = bundle_depends(
+        deps, internal = bundle_depends(
             analysis, gcobol=any("gcobol" in n for n in bin_universe(analysis)),
             cross_triplet=triplet if cross else None)
         pcr = pcr_sets(name, series=series, regime=regime, triplet=triplet,
@@ -1456,7 +1527,6 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
             # Core payload-derived Depends only; the control writer appends
             # DEPENDS_RUNTIME plus the unpacker for every package alike.
             "depends": deps,
-            "unmatched_sonames": unmatched,
             "payload_internal_sonames": internal,
             "pcr": pcr if pcr is not None else "none",
             "prefix": f"/opt/{name}",
@@ -1498,9 +1568,10 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
             # which starts with a digit. The IBM Advance Toolchain lines carry an
             # "at12"/"at13" series (no Debian spelling); spell these
             # <upstream>~ce<series>-R, versions still payload-truthful.
-            version = (f"{e['series']}~ce{upstream}-{BUNDLE_REVISION}"
-                       if e["series"][0].isdigit()
-                       else f"{upstream}~ce{e['series']}-{BUNDLE_REVISION}")
+            version = binnmu(e["name"],
+                             f"{e['series']}~ce{upstream}-{BUNDLE_REVISION}"
+                             if e["series"][0].isdigit()
+                             else f"{upstream}~ce{e['series']}-{BUNDLE_REVISION}")
             plans[e["name"]] = plan(
                 e["name"], family=e["family"], series=e["series"],
                 regime=e["regime"], triplet=e["triplet"], version=version,
@@ -1536,7 +1607,7 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
             plans[name] = plan(
                 name, family=fam, series=str(row["major"]),
                 regime=rec["regime"], triplet=triplet,
-                version=f"{row['major']}~trunk{row['date']}",
+                version=binnmu(name, f"{row['major']}~trunk{row['date']}"),
                 upstream=upstream, analysis=analysis, asset=row["asset"],
                 sha=row["sha256"], size=row["size"], smoke=rec["smoke"])
         except (Exception, SystemExit) as err:
@@ -1658,17 +1729,24 @@ def selftest() -> int:
 
     # --- soname table: standard libc sonames can never be unmatched, payload
     # libs are internal, genuinely unknown ones land in unmatched
-    deps, unmatched, internal = bundle_depends(
+    deps, internal = bundle_depends(
         {"needed": ["libc.so.6", "libm.so.6", "ld-linux-x86-64.so.2"],
          "has_binutils": True}, gcobol=False, cross_triplet=None)
-    expect("glibc sonames are never unmatched",
-           unmatched == [] and deps == ["libc6", "libc6-dev"], str(deps))
-    deps, unmatched, internal = bundle_depends(
-        {"needed": ["libclang.so.24.0git", "libc.so.6", "libfoo.so.9"],
+    expect("glibc sonames map to libc6",
+           deps == ["libc6", "libc6-dev"], str(deps))
+    deps, internal = bundle_depends(
+        {"needed": ["libclang.so.24.0git", "libomptarget.so.15", "libc.so.6"],
          "has_binutils": False}, gcobol=True, cross_triplet=None)
-    expect("payload-internal / unmatched / era extras partition",
-           internal == ["libclang.so.24.0git"] and unmatched == ["libfoo.so.9"]
+    expect("payload-internal / era extras partition",
+           internal == ["libclang.so.24.0git", "libomptarget.so.15"]
            and deps == ["binutils", "libc6", "libc6-dev", "libxml2"], str(deps))
+    # dpkg-shlibdeps' rule: a library with no dependency information is fatal
+    try:
+        bundle_depends({"needed": ["libc.so.6", "libc.so.0"],
+                        "has_binutils": True}, gcobol=False, cross_triplet=None)
+        expect("an unmapped soname fails the bundle", False, "no exception")
+    except SystemExit as e:
+        expect("an unmapped soname fails the bundle", "libc.so.0" in str(e), str(e))
 
     # --- version assembly + ordering gate over the real inventory
     v = version_corpus("16", "16.2.0", inv16)
@@ -2022,6 +2100,68 @@ def selftest() -> int:
     expect("control: the pre-fix android-studio text_re misses the patch row",
            old != spec["text_re"] and re.search(old, row) is None)
 
+    # --- dak's rule and binNMUs: a published version never takes new content.
+    # One arm per branch of refuse_republish, over real debs and a fake release.
+    global _PUBLISHED
+    with tempfile.TemporaryDirectory() as d:
+        def deb(depends: str, comp: str = "xz") -> Path:
+            tree = Path(d, f"t-{depends}-{comp}")
+            (tree / "DEBIAN").mkdir(parents=True)
+            (tree / "DEBIAN/control").write_text(
+                "Package: t\nVersion: 1.0\nArchitecture: all\n"
+                f"Maintainer: t\nDepends: {depends}\nDescription: t\n")
+            out = Path(d, f"{tree.name}.deb")
+            run(["dpkg-deb", "--root-owner-group", f"-Z{comp}", "--build",
+                 str(tree), str(out)], capture_output=True)
+            return out
+        built, repacked, changed = deb("libc6"), deb("libc6", "gzip"), deb("libtinfo6")
+        target = Path(d, "t_1.0_all.deb")
+
+        def publish(src: Path) -> None:
+            global _PUBLISHED
+            _PUBLISHED = [{"name": target.name,
+                           "digest": f"sha256:{sha256_of(src)}",
+                           "browser_download_url": f"https://invalid/{src.name}"}]
+
+        real_open = urllib.request.urlopen
+        urllib.request.urlopen = lambda req: io.BytesIO(
+            Path(d, req.full_url.rsplit("/", 1)[1]).read_bytes())
+        try:
+            for label, published, want in (
+                    ("unpublished: kept", None, "keep"),
+                    ("same bytes: kept", built, "keep"),
+                    ("same content, other bytes: published bytes ship",
+                     repacked, "published"),
+                    ("other content at the version: refused", changed, "refuse")):
+                shutil.copy(built, target)
+                if published is None:
+                    _PUBLISHED = []
+                else:
+                    publish(published)
+                try:
+                    refuse_republish(target)
+                    got = ("published" if target.read_bytes() != built.read_bytes()
+                           and target.read_bytes() == published.read_bytes()
+                           else "keep" if target.read_bytes() == built.read_bytes()
+                           else "corrupt")
+                except SystemExit as e:
+                    got = "refuse" if target.name in str(e) else f"error {e}"
+                expect(f"refuse_republish {label}", got == want, got)
+        finally:
+            urllib.request.urlopen = real_open
+            _PUBLISHED = None
+    base = "11~ce11.2.0-1"
+    expect("binNMU applies to its base version and sorts above it",
+           binnmu("gcc-11-mips-linux-gnu", base) == f"{base}+b1"
+           and dpkg_lt(base, f"{base}+b1"))
+    expect("a package without a binNMU keeps its version",
+           binnmu("gcc-99", base) == base)
+    try:
+        binnmu("gcc-11-mips-linux-gnu", "11~ce11.3.0-1")
+        expect("a stale binNMU entry fails the package", False, "no exception")
+    except SystemExit as e:
+        expect("a stale binNMU entry fails the package", "drop" in str(e), str(e))
+
     print("selftest:", "clean" if rc == 0 else "FAILURES above")
     return rc
 
@@ -2190,10 +2330,7 @@ def keep_published(name: str) -> Path:
     # Passthrough and repo packages publish Architecture: all.
     rx = re.compile(rf"{re.escape(name)}_([^_]+)_(?:{ARCH}|all)\.deb")
     try:
-        with urlopen(
-                http(f"{API}/repos/{SELF}/releases/tags/repo")) as r:
-            assets = [a for a in json.load(r)["assets"]
-                      if rx.fullmatch(a["name"])]
+        assets = [a for a in published_assets() if rx.fullmatch(a["name"])]
         if not assets:
             raise SystemExit(f"{name}: no published "
                              f"{name}_<version>_<{ARCH}|all>.deb on the repo "
@@ -2205,9 +2342,7 @@ def keep_published(name: str) -> Path:
             if dpkg_lt(rx.fullmatch(newest["name"])[1],
                        rx.fullmatch(a["name"])[1]):
                 newest = a
-        with urlopen(
-                http(newest["browser_download_url"])) as r:
-            (OUT / newest["name"]).write_bytes(r.read())
+        download_published(newest, OUT / newest["name"])
     except urllib.error.HTTPError as e:
         raise SystemExit(f"{name}: published-deb lookup returned {e.code}") \
             from None
@@ -2248,6 +2383,8 @@ def main() -> int:
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir()
     (ROOT / "failed-packages.txt").unlink(missing_ok=True)
+    global _PUBLISHED
+    _PUBLISHED = None
 
     failed: list[str] = []
 
@@ -2269,6 +2406,7 @@ def main() -> int:
             if spec.get("install") == "passthrough":
                 passthrough(name, info)
                 continue
+            info["version"] = binnmu(name, info["version"])
             # GitHub rewrites characters it dislikes in a release asset name, and
             # `~` becomes `.`, which leaves the index pointing at a name that 404s.
             # The version keeps its `~`; only the file name is spelled safely.
