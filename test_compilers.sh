@@ -23,8 +23,8 @@
 #                 L1  L0 + C compile+run (native). Cross/nodebian entries
 #                     compile C to an OBJECT instead: there is no executor
 #                     for the foreign target, so "and run" is undefined there.
-#                 L2  L1 + C++ compile+run (gcc against its own payload
-#                     libstdc++, clang against the baseline's).
+#                 L2  L1 + C++ compile+run (gcc with its own libstdc++ and
+#                     libgcc linked statically, clang against the baseline's).
 #                 Both baselines; the cross object+arch check and the UX legs
 #                 are sid-only.
 #   Exceptions    asserted BOTH directions: a recorded/excluded set must
@@ -590,9 +590,11 @@ while IFS=$'\t' read -r -u 9 link target; do
   fi
   fail "link $link is on PATH but --version exits rc=$lrc"; continue
 done 9< "$cfg/links.tsv"
-[ "$iter" -eq "$planned" ] ||
+if [ "$iter" -eq "$planned" ]; then
+  note "ok    launcher + $linked/$planned links resolve into $PREFIX and run"
+else
   fail "link loop visited $iter of $planned rows — a body command ate the plan"
-note "ok    launcher + $linked/$planned links resolve into $PREFIX and run"
+fi
 du -sh "$PREFIX" | awk '{print "ok    payload on disk: " $1}' >> "$out/report"
 
 # bin/ accounting and ldd sweep inputs; both are compared host-side, where
@@ -674,10 +676,12 @@ if [ "$NATIVE" = 1 ]; then
     fi
     if "$CC" -O2 -o /tmp/h /tmp/hello.c -B"$crtd" -L"$crtd" \
          2>"$out/cc.cutoff.log"; then
-      got=$(/tmp/h) || got="rc=$?"
-      [ "$got" = "s4-c-5050" ] ||
+      got=$(/tmp/h 2>&1) || got="rc=$? $got"
+      if [ "$got" = "s4-c-5050" ]; then
+        note "ok    cutoff L1: C with -B/-L $crtd compiles, links, runs ($got)"
+      else
         fail "cutoff L1: injected C printed '$got'"
-      note "ok    cutoff L1: C with -B/-L $crtd compiles, links, runs ($got)"
+      fi
     else
       fail "cutoff L1: C with -B/-L $crtd did not link"
     fi
@@ -716,9 +720,12 @@ if [ "$NATIVE" = 1 ]; then
     fi
     # shellcheck disable=SC2086 # policy flags are a deliberate word-split
     if "$CC" -O2 $cflags -o /tmp/h /tmp/hello.c 2>"$out/cc.log"; then
-      got=$(/tmp/h) || got="rc=$?"
-      [ "$got" = "s4-c-5050" ] || fail "L1: C printed '$got'"
-      note "ok    L1: C compiles, links, runs ($got)${cflags:+ [$cflags]}"
+      got=$(/tmp/h 2>&1) || got="rc=$? $got"
+      if [ "$got" = "s4-c-5050" ]; then
+        note "ok    L1: C compiles, links, runs ($got)${cflags:+ [$cflags]}"
+      else
+        fail "L1: C printed '$got'"
+      fi
     else
       err=$(head -c 160 "$out/cc.log" | tr '\n' ' ')
       fail "L1: C compile+link rc=$? ($err)"
@@ -728,7 +735,9 @@ if [ "$NATIVE" = 1 ]; then
         fail "L2 entry has no C++ driver link in the dump-spec"
       else
         static=
-        [ "$FAMILYKIND" = gcc ] && static=-static-libstdc++
+        # The README's static route. Without -static-libgcc a trunk binary
+        # can need a libgcc_s version node that Debian does not have yet.
+        [ "$FAMILYKIND" = gcc ] && static="-static-libstdc++ -static-libgcc"
         cxxflags=$(cat "$cfg/flags.cxx" 2>/dev/null || true)
         cxx_expected=$(cat "$cfg/cxx_expected" 2>/dev/null || true)
         # shellcheck disable=SC2086 # static/cxxflags: deliberate word-splits
@@ -736,10 +745,12 @@ if [ "$NATIVE" = 1 ]; then
           if [ "$cxx_expected" = fail ]; then
             fail "cxx_policy row stale: C++ unexpectedly passes on $BASE"
           else
-            got=$(/tmp/hp) || got="rc=$?"
-            [ "$got" = "s4-cpp-5050" ] ||
+            got=$(/tmp/hp 2>&1) || got="rc=$? $got"
+            if [ "$got" = "s4-cpp-5050" ]; then
+              note "ok    L2: C++ compiles, links, runs ($got)"
+            else
               fail "L2: C++ printed '$got'"
-            note "ok    L2: C++ compiles, links, runs ($got)"
+            fi
           fi
         else
           if [ "$cxx_expected" = fail ]; then
@@ -895,9 +906,11 @@ for g in gcc clang; do
     note "ok    $g-* glob: no conflicting assignments with our repo"
     continue
   fi
-  echo "$block" | grep -E '=[^ ]*~(ce|trunk)' >/dev/null &&
+  if echo "$block" | grep -E '=[^ ]*~(ce|trunk)' >/dev/null; then
     fail "$g-* glob: a conflict-block assignment carries OUR version"
-  note "ok    $g-* glob: conflict block is Debian's own; no ~ce/~trunk assignment in it"
+  else
+    note "ok    $g-* glob: conflict block is Debian's own; no ~ce/~trunk assignment in it"
+  fi
 done
 
 # Regime-3 (E21/E27): the mirrored unversioned-analog family itself. Each
@@ -916,9 +929,11 @@ while IFS= read -r -u 9 one; do
   grep -q "^Inst $one " <<<"$s" ||
     fail "regime-3 control: $one not in the solution"
 done 9< /out/names.r3
-[ "$r3iter" -eq "$r3planned" ] ||
+if [ "$r3iter" -eq "$r3planned" ]; then
+  note "ok    regime-3: each of the $r3planned mirrored $R3FAM names resolves alone"
+else
   fail "regime-3 single-name legs visited $r3iter of $r3planned names"
-note "ok    regime-3: each of the $r3planned mirrored $R3FAM names resolves alone"
+fi
 rc3=0
 s=$(apt-get -s install "$R3GLOB" </dev/null 2>&1) || rc3=$?
 echo "$s" > "$out/r3.glob"
@@ -933,9 +948,11 @@ else
       { fail "regime-3 block names $one without our ~ce version"; continue; }
     named=$((named + 1))
   done 9< /out/names.r3
-  [ "$named" -ge 2 ] ||
+  if [ "$named" -ge 2 ]; then
+    note "ok    regime-3 glob '$R3GLOB' aborts: $named family members in two conflicting assignments, all ~ce (E21/E27)"
+  else
     fail "regime-3 block names $named family members with ~ce versions (<2)"
-  note "ok    regime-3 glob '$R3GLOB' aborts: $named family members in two conflicting assignments, all ~ce (E21/E27)"
+  fi
 fi
 # Classifier control: with OUR repo detached the glob matches nothing (no
 # baseline ships a gcc-*-<family> spelling), so the same glob must fail for
@@ -944,9 +961,11 @@ rm /etc/apt/sources.list.d/diamondinoia.sources
 apt-get update -qq
 rc4=0
 s=$(apt-get -s install "$R3GLOB" </dev/null 2>&1) || rc4=$?
-grep -q 'Reached two conflicting assignments' <<<"$s" &&
+if grep -q 'Reached two conflicting assignments' <<<"$s"; then
   fail "classifier control: the abort persists without our repo"
-note "ok    classifier control: the glob without our bundles fails differently (rc=$rc4)"
+else
+  note "ok    classifier control: the glob without our bundles fails differently (rc=$rc4)"
+fi
 echo "$rc" > "$out/rc"
 exit "$rc"
 UXEOS
