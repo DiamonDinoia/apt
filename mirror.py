@@ -34,10 +34,11 @@ Modes and exit codes (S8's workflows map onto this contract):
       row verifies (pending entries are printed and tolerated), 1 on
       any drift or unverifiable asset, 2 with --complete when a pending
       remainder exists (1 still beats 2).
-  reanalyze-legacy [--include-stale]
+  reanalyze-legacy [--include-stale] [--asset NAME ...]
       Read-only backfill: for each legacy row with analysis:null
       (--include-stale additionally: rows whose analysis predates the
-      current analysis fields bin_links, target_bin, root.dot_prefix),
+      current analysis fields bin_links, target_bin, root.dot_prefix;
+      --asset additionally: the named rows, after a rule change),
       its sha256 against the recorded digest (mismatch exits 1 naming
       the row), run the same analysis pipeline as first sync, and write
       the analysis with "analysis_source": "release". The legacy flag
@@ -212,6 +213,7 @@ EM_NAMES = {3: "i386", 4: "m68k", 8: "mips", 15: "parisc", 18: "sparc32plus",
             43: "sparc64", 44: "tricore", 62: "x86-64", 75: "vax", 83: "avr",
             105: "msp430", 140: "tic6x", 183: "aarch64", 214: "kvarc",
             243: "riscv", 247: "bpf", 258: "loongarch", 4919: "kvarc"}
+EM_X86_64 = 62   # every CE host
 
 
 # ------------------------------------------------------------ small IO
@@ -463,7 +465,10 @@ def analyze_tarball(path: Path) -> dict:
             if ("/bin/" in name or name.startswith("bin/")) and m.mode & 0o111:
                 elf = parse_elf(tar.extractfile(m).read())
                 if elf is not None:
-                    needed.update(elf["needed"])
+                    # Host objects only, as dpkg-shlibdeps reads them: a target
+                    # sysroot's bin/ (uClibc's ldd needs libc.so.0) is no Depends.
+                    if elf["emachine"] == EM_X86_64:
+                        needed.update(elf["needed"])
                     if host_elf is None:
                         host_elf = elf
             elif target_emachine is None and TARGET_ELF_RE.search(name):
@@ -1302,23 +1307,29 @@ def reanalyze_row(row: dict, payload: Path) -> None:
         # has_binutils/binutils_in_bin widen to the link-aware universe;
         # every other difference means the pipeline changed its answers.
         semantic = diff & {"has_binutils", "binutils_in_bin"}
+        # needed narrows to host objects; it never gains a soname.
+        if "needed" in diff and set(analysis["needed"]) <= set(old["needed"]):
+            semantic.add("needed")
         drift = diff - semantic
         if drift:
             raise SystemExit(
                 f"FAIL  {row['asset']}: reanalysis changed {sorted(drift)}; the "
                 "analysis pipeline drifted from what recorded the row")
         if semantic:
-            print(f"  {row['asset']}: {sorted(semantic)} widen to the "
-                  "link-aware bin/ universe (binutils ship as links there)")
+            print(f"  {row['asset']}: {sorted(semantic)} change by rule "
+                  "(binutils links widen, needed narrows to host objects)")
     row["analysis"] = analysis
     row["analysis_source"] = "release"
 
 
-def cmd_reanalyze_legacy(include_stale: bool) -> int:
+def cmd_reanalyze_legacy(include_stale: bool, assets: list[str]) -> int:
     manifest = load_manifest()
     rows = manifest["rows"]
+    unknown = sorted(set(assets) - set(rows))
+    if unknown:
+        raise SystemExit(f"reanalyze-legacy: no manifest row for {unknown}")
     stale = [b for b, r in sorted(rows.items())
-             if r.get("analysis") is None
+             if r.get("analysis") is None or b in assets
              or (include_stale
                  and ("bin_links" not in r["analysis"]
                       or "target_bin" not in r["analysis"]
@@ -2023,6 +2034,9 @@ def cmd_selftest() -> int:
         ("gcc-7.5.0/k1-unknown-elf/bin/ar", b"\0" * 8, 0o755),
         ("gcc-7.5.0/k1-unknown-elf/lib/libgo.so.21", b"\0" * 8, 0o644),
         ("gcc-7.5.0/k1-unknown-elf/lib32/.keep", b"", 0o644),
+        # a target sysroot executable: its NEEDED is no host Depends
+        ("gcc-7.5.0/k1-unknown-elf/k1-unknown-elf/sysroot/usr/bin/ldd",
+         _mk_elf(8, ("libc.so.0",), enc=1), 0o755),
         ("gcc-7.5.0/k1-unknown-elf/lib/gcc/k1-unknown-elf/7.5.0/crtbegin.o",
          _mk_elf(4919, (), enc=1), 0o644),
     ]
@@ -2185,6 +2199,22 @@ def cmd_selftest() -> int:
         except SystemExit as e:
             expect("pipeline drift in a refreshed row is caught",
                    "bin" in str(e), str(e))
+        # needed may narrow (a target soname dropped), never grow
+        narrow_row = json.loads(json.dumps(stale_row))
+        narrow_row["analysis"]["needed"] += ["libc.so.0"]
+        reanalyze_row(narrow_row, p)
+        expect("a refresh narrows needed to host objects",
+               narrow_row["analysis"]["needed"] == stale_row["analysis"]["needed"],
+               str(narrow_row["analysis"]["needed"]))
+        gain_row = json.loads(json.dumps(stale_row))
+        gain_row["analysis"]["needed"] = []
+        try:
+            reanalyze_row(gain_row, p)
+            expect("a refresh that gains a needed soname is drift", False,
+                   str(stale_row["analysis"]["needed"]))
+        except SystemExit as e:
+            expect("a refresh that gains a needed soname is drift",
+                   "needed" in str(e), str(e))
     finally:
         _rm(p)
 
@@ -2326,7 +2356,9 @@ def main(argv: list[str]) -> int:
     if cmd == "check":
         return cmd_check("--complete" in rest)
     if cmd == "reanalyze-legacy":
-        return cmd_reanalyze_legacy("--include-stale" in rest)
+        return cmd_reanalyze_legacy(
+            "--include-stale" in rest,
+            [rest[i + 1] for i, a in enumerate(rest[:-1]) if a == "--asset"])
     if cmd == "selftest":
         return cmd_selftest()
     print(__doc__)

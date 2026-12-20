@@ -30701,7 +30701,6 @@
         ],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libm.so.6"
         ],
@@ -30726,6 +30725,7 @@
         ],
         "target_emachine": 8
       },
+      "analysis_source": "release",
       "asset": "mips64el-gcc-12.5.0.tar.xz",
       "etag": "\"a7a2723e702e3f3389d59bc65b6abc7d-25\"",
       "key": "opt/mips64el-gcc-12.5.0.tar.xz",
@@ -30826,7 +30826,6 @@
         ],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libm.so.6"
         ],
@@ -30851,6 +30850,7 @@
         ],
         "target_emachine": 8
       },
+      "analysis_source": "release",
       "asset": "mips64el-gcc-13.4.0.tar.xz",
       "etag": "\"2c314230106c1434d2d87a1baa512da0-27\"",
       "key": "opt/mips64el-gcc-13.4.0.tar.xz",
@@ -30924,7 +30924,6 @@
         ],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libm.so.6"
         ],
@@ -30949,6 +30948,7 @@
         ],
         "target_emachine": 8
       },
+      "analysis_source": "release",
       "asset": "mips64el-gcc-14.3.0.tar.xz",
       "etag": "\"cc94cc85ea45cac096606cde88098b9a-28\"",
       "key": "opt/mips64el-gcc-14.3.0.tar.xz",
@@ -31049,7 +31049,6 @@
         ],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libfl.so.2",
           "libm.so.6"
@@ -31075,6 +31074,7 @@
         ],
         "target_emachine": 8
       },
+      "analysis_source": "release",
       "asset": "mips64el-gcc-15.2.0.tar.xz",
       "etag": "\"33119d41e3c023edb78a3ba01c6829e0-29\"",
       "key": "opt/mips64el-gcc-15.2.0.tar.xz",
@@ -31180,7 +31180,6 @@
         ],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libfl.so.2",
           "libm.so.6"
@@ -31206,6 +31205,7 @@
         ],
         "target_emachine": 8
       },
+      "analysis_source": "release",
       "asset": "mips64el-gcc-16.1.0.tar.xz",
       "etag": "\"b86eeb8aeb399eb68ef4365aa41a1ea9-31\"",
       "key": "opt/mips64el-gcc-16.1.0.tar.xz",
@@ -47398,7 +47398,6 @@
         "multilib": [],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libm.so.6"
         ],
@@ -47423,6 +47422,7 @@
         ],
         "target_emachine": 2
       },
+      "analysis_source": "release",
       "asset": "sparc-leon-gcc-12.5.0.tar.xz",
       "etag": "\"e4e4c835724adbd9ab99bb4ffd97868c-9\"",
       "key": "opt/sparc-leon-gcc-12.5.0.tar.xz",
@@ -47531,7 +47531,6 @@
         "multilib": [],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libm.so.6"
         ],
@@ -47556,6 +47555,7 @@
         ],
         "target_emachine": 2
       },
+      "analysis_source": "release",
       "asset": "sparc-leon-gcc-13.4.0.tar.xz",
       "etag": "\"3e29a45ed081ce74ecca45c21380a82c-13\"",
       "key": "opt/sparc-leon-gcc-13.4.0.tar.xz",
@@ -47664,7 +47664,6 @@
         "multilib": [],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libm.so.6"
         ],
@@ -47689,6 +47688,7 @@
         ],
         "target_emachine": 2
       },
+      "analysis_source": "release",
       "asset": "sparc-leon-gcc-14.3.0.tar.xz",
       "etag": "\"d35ca9c3e2d738076099abb6a945bb46-14\"",
       "key": "opt/sparc-leon-gcc-14.3.0.tar.xz",
@@ -47787,7 +47787,6 @@
         "multilib": [],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libfl.so.2",
           "libm.so.6"
@@ -47813,6 +47812,7 @@
         ],
         "target_emachine": 2
       },
+      "analysis_source": "release",
       "asset": "sparc-leon-gcc-15.2.0.tar.xz",
       "etag": "\"0a1244976e5e178eebfd2cf923104aaa-12\"",
       "key": "opt/sparc-leon-gcc-15.2.0.tar.xz",
@@ -47916,7 +47916,6 @@
         "multilib": [],
         "needed": [
           "ld-linux-x86-64.so.2",
-          "libc.so.0",
           "libc.so.6",
           "libfl.so.2",
           "libm.so.6"
@@ -47942,6 +47941,7 @@
         ],
         "target_emachine": 2
       },
+      "analysis_source": "release",
       "asset": "sparc-leon-gcc-16.1.0.tar.xz",
       "etag": "\"0a848b4d6c3f46d68c7b486629c165f2-14\"",
       "key": "opt/sparc-leon-gcc-16.1.0.tar.xz",
