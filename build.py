@@ -686,7 +686,9 @@ def passthrough(name: str, info: dict) -> None:
         raise SystemExit(f"{name}: {info['source']!r} has characters a release "
                          "host may rewrite")
     shutil.copy(payload, OUT / info["source"])
-    refuse_republish(OUT / info["source"])
+    # The publisher owns this version: a BINNMU entry cannot change it.
+    refuse_republish(OUT / info["source"],
+                     "the publisher must release it under a new version")
 
 
 def tree_content(data: Path, debian: Path) -> dict[str, bytes]:
@@ -744,12 +746,12 @@ def published_assets() -> list[dict]:
     return _PUBLISHED
 
 
-def refuse_republish(deb: Path) -> None:
+def refuse_republish(deb: Path, remedy: str = "add a BINNMU entry") -> None:
     """dak's rule: a published version never changes (Developer's Reference
     5.12.2.1). apt offers no upgrade at a version a machine holds, so new
     content there reaches nobody who installed it. Equal content in other
     bytes (a newer dpkg-deb) ships the published bytes; changed content is
-    refused, and the package needs a BINNMU entry."""
+    refused, and the error names the remedy."""
     old = next((a for a in published_assets() if a["name"] == deb.name), None)
     if old is None or old.get("digest") == f"sha256:{sha256_of(deb)}":
         return
@@ -759,7 +761,7 @@ def refuse_republish(deb: Path) -> None:
             shutil.copy(published, deb)
             return
     raise SystemExit(f"{deb.name} is published with other content; a changed "
-                     "package needs a new version: add a BINNMU entry")
+                     f"package needs a new version: {remedy}")
 
 
 def content_version(pkg: str, tree: Path, suffix: str, floor: int = 0) -> str:
