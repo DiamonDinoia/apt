@@ -469,8 +469,8 @@ def analyze_tarball(path: Path) -> dict:
                     # sysroot's bin/ (uClibc's ldd needs libc.so.0) is no Depends.
                     if elf["emachine"] == EM_X86_64:
                         needed.update(elf["needed"])
-                    if host_elf is None:
-                        host_elf = elf
+                        if host_elf is None:
+                            host_elf = elf
             elif target_emachine is None and TARGET_ELF_RE.search(name):
                 elf = parse_elf(tar.extractfile(m).read(64))
                 if elf is not None:
@@ -1310,6 +1310,10 @@ def reanalyze_row(row: dict, payload: Path) -> None:
         # needed narrows to host objects; it never gains a soname.
         if "needed" in diff and set(analysis["needed"]) <= set(old["needed"]):
             semantic.add("needed")
+        # host_* moves to the host driver; older rows took the first bin/ ELF,
+        # which in 73 rows was a target sysroot's.
+        if analysis["host_emachine"] == EM_X86_64:
+            semantic |= diff & {"host_emachine", "host_arch"}
         drift = diff - semantic
         if drift:
             raise SystemExit(
@@ -1317,7 +1321,7 @@ def reanalyze_row(row: dict, payload: Path) -> None:
                 "analysis pipeline drifted from what recorded the row")
         if semantic:
             print(f"  {row['asset']}: {sorted(semantic)} change by rule "
-                  "(binutils links widen, needed narrows to host objects)")
+                  "(binutils links widen, needed and host narrow to host objects)")
     row["analysis"] = analysis
     row["analysis_source"] = "release"
 
@@ -2027,6 +2031,10 @@ def cmd_selftest() -> int:
         ("gcc-7.5.0/", b"", 0o755),                       # directory member
         ("gcc-7.5.0/k1-unknown-elf/", b"", 0o755),        # directory member
         ("gcc-7.5.0/k1-unknown-elf/bin/", b"", 0o755),    # directory member
+        # a target sysroot executable, ahead of the host driver: its NEEDED is
+        # no host Depends and its e_machine is not the host's
+        ("gcc-7.5.0/k1-unknown-elf/k1-unknown-elf/sysroot/usr/bin/ldd",
+         _mk_elf(8, ("libc.so.0",), enc=1), 0o755),
         ("gcc-7.5.0/k1-unknown-elf/bin/gcc", gcc_bin, 0o755),
         ("gcc-7.5.0/k1-unknown-elf/bin/g++", b"\0" * 8, 0o777),
         ("gcc-7.5.0/k1-unknown-elf/bin/ld", b"\0" * 8, 0o755),
@@ -2034,9 +2042,6 @@ def cmd_selftest() -> int:
         ("gcc-7.5.0/k1-unknown-elf/bin/ar", b"\0" * 8, 0o755),
         ("gcc-7.5.0/k1-unknown-elf/lib/libgo.so.21", b"\0" * 8, 0o644),
         ("gcc-7.5.0/k1-unknown-elf/lib32/.keep", b"", 0o644),
-        # a target sysroot executable: its NEEDED is no host Depends
-        ("gcc-7.5.0/k1-unknown-elf/k1-unknown-elf/sysroot/usr/bin/ldd",
-         _mk_elf(8, ("libc.so.0",), enc=1), 0o755),
         ("gcc-7.5.0/k1-unknown-elf/lib/gcc/k1-unknown-elf/7.5.0/crtbegin.o",
          _mk_elf(4919, (), enc=1), 0o644),
     ]
@@ -2215,6 +2220,26 @@ def cmd_selftest() -> int:
         except SystemExit as e:
             expect("a refresh that gains a needed soname is drift",
                    "needed" in str(e), str(e))
+        # host_* may move to the x86-64 driver, never away from it
+        moved_row = json.loads(json.dumps(stale_row))
+        moved_row["analysis"].update(host_emachine=8, host_arch="mips")
+        reanalyze_row(moved_row, p)
+        expect("a refresh moves host to the x86-64 driver",
+               moved_row["analysis"]["host_emachine"] == EM_X86_64,
+               str(moved_row["analysis"]["host_emachine"]))
+    finally:
+        _rm(p)
+    p = _mk_tar([("x/bin/ldd", _mk_elf(8, ("libc.so.0",), enc=1), 0o755)])
+    try:
+        away_row = {"asset": "target-only.tar.xz", "sha256": sha256_path(p),
+                    "analysis": analyze_tarball(p)}
+        away_row["analysis"].update(host_emachine=EM_X86_64, host_arch="x86-64")
+        try:
+            reanalyze_row(away_row, p)
+            expect("a refresh that moves host off x86-64 is drift", False)
+        except SystemExit as e:
+            expect("a refresh that moves host off x86-64 is drift",
+                   "host_emachine" in str(e), str(e))
     finally:
         _rm(p)
 
@@ -2356,6 +2381,8 @@ def main(argv: list[str]) -> int:
     if cmd == "check":
         return cmd_check("--complete" in rest)
     if cmd == "reanalyze-legacy":
+        if rest[-1:] == ["--asset"]:
+            raise SystemExit("--asset needs a NAME")  # else every row is analyzed
         return cmd_reanalyze_legacy(
             "--include-stale" in rest,
             [rest[i + 1] for i, a in enumerate(rest[:-1]) if a == "--asset"])
