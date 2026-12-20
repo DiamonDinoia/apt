@@ -114,6 +114,12 @@ jobs:
       - name: Install each package alone in a clean Debian sid container
         run: ./test_install.sh
 
+      # Debian's testing migration: the gcc-17 nightly goes live only after
+      # its compile battery and ldd sweep pass against out/. A red gate stops
+      # the publish, so the last published repository stays as it is.
+      - name: Gate the gcc-17 nightly before it goes live
+        run: ./test_gcc17.sh --local
+
       - name: Drop payloads for versions no longer referenced
         run: mkdir -p dl && find dl -type f -mtime +30 -delete
 

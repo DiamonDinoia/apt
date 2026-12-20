@@ -1,6 +1,7 @@
 #!/bin/bash
 # End-to-end check of the gcc-17 package in a clean container: it installs from
-# the published repository and the compiler it installs actually compiles.
+# the published repository (or from out/ with --local, the gate before publish)
+# and the compiler it installs actually compiles.
 # The distro-precedence behaviour this file used to verify here against a
 # stand-in repository (handover on upgrade, pin-flip-to-600 control) moved to
 # test_precedence.sh, which runs it against a locally built repository over
@@ -12,11 +13,24 @@ set -euo pipefail
 
 engine=$(command -v podman || command -v docker) || {
     echo "FAIL  no podman or docker; this check cannot run"; exit 1; }
-repo=${1:-DiamonDinoia/apt}
+root=$(cd "$(dirname "$0")" && pwd)
 
-boot=$(gh release view repo --repo "$repo" --json assets \
-       -q '.assets[] | select(.name|startswith("diamondinoia-apt_")) | .url')
-[ -n "$boot" ] || { echo "FAIL  no bootstrap package in the repo release"; exit 1; }
+# --local runs before publish, against out/ over file://. It is the testing
+# migration of Debian: a gcc-17 nightly that fails here never goes live.
+# Without it, the run checks the published repository after publish.
+local=
+mounts=(-v "$root/ldd_sweep.sh:/ldd-sweep:ro")
+if [ "${1:-}" = --local ]; then
+    local=1
+    mounts+=(-v "$root/out:/repo:ro")
+    boot=$(cd "$root/out" && ls diamondinoia-apt_*.deb) || boot=
+    boot=${boot:+file:///repo/$boot}
+else
+    repo=${1:-DiamonDinoia/apt}
+    boot=$(gh release view repo --repo "$repo" --json assets \
+           -q '.assets[] | select(.name|startswith("diamondinoia-apt_")) | .url')
+fi
+[ -n "$boot" ] || { echo "FAIL  no bootstrap package to install"; exit 1; }
 echo "bootstrap: $boot"
 
 # The links come from the merged spec the build serves (S3: dump-spec; S5 owns
@@ -31,13 +45,15 @@ s = json.loads(subprocess.run(['python3', 'build.py', '--dump-spec'],
 links = s['bundles']['gcc-17']['links']
 print(' '.join(links) + chr(9) + ' '.join(t.split('/')[-1] for t in links.values()))")
 
-root=$(cd "$(dirname "$0")" && pwd)
-"$engine" run --rm -i -v "$root/ldd_sweep.sh:/ldd-sweep:ro" \
-    debian:sid bash -s "$boot" "$links" "$targets" <<'INNER'
+"$engine" run --rm -i "${mounts[@]}" \
+    debian:sid bash -s "$boot" "$links" "$targets" "$local" <<'INNER'
 set -euo pipefail
 boot=$1
 links=$2
 targets=$3
+local=$4
+# Before publish, the source reads out/ instead of the release.
+to_local() { [ -z "$local" ] || sed -i 's|^URIs: .*|URIs: file:///repo/|' "$1"; }
 fail() { echo "FAIL  $*"; exit 1; }
 ok()   { echo "  ok   $*"; }
 
@@ -69,6 +85,7 @@ pin.write_text(re.sub(r"\nPackage: [^\n]*\nPin: release l=diamondinoia\nPin-Prio
 ctl = pathlib.Path("/tmp/stale/DEBIAN/control")
 ctl.write_text(re.sub(r"^Version: 1\.\d+", "Version: 1.0", ctl.read_text(), flags=re.M))
 STALE
+to_local /tmp/stale/etc/apt/sources.list.d/diamondinoia.sources
 dpkg-deb --build /tmp/stale /tmp/stale.deb >/dev/null
 apt-get -qq install -y /tmp/stale.deb >/dev/null
 apt-get -qq update
@@ -92,6 +109,7 @@ have=$(dpkg-query -W -f '${Version}' diamondinoia-apt)
 [ "$have" = "$new_v" ] ||
     fail "apt upgrade left diamondinoia-apt at $have, not $new_v"
 ok "apt upgrade moves the bootstrap 1.0 -> $new_v"
+to_local /etc/apt/sources.list.d/diamondinoia.sources
 apt-get -qq update
 # Every check below reads a captured string rather than piping into `grep -q`.
 # Under `pipefail` a `grep -q` that exits on the first match sends SIGPIPE to
