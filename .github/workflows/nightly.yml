@@ -188,7 +188,8 @@ jobs:
 
   notify-failure:
     needs: [build]
-    if: failure() || cancelled()
+    # A branch run reports to whoever dispatched it; only main opens issues.
+    if: (failure() || cancelled()) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       issues: write
