@@ -35,7 +35,8 @@
 #                 --remeasure).
 #   ldd model     ldd_sweep.sh: a payload shared object resolves with its
 #                 own directory first (the documented -Wl,-rpath), an
-#                 executable against the system only. The expected-unresolved
+#                 executable against the system only. A loader failure
+#                 (!ldd exit N) is never expected. The expected-unresolved
 #                 (basename, soname) set is derived from the dump-spec:
 #                 payload-internal sonames cross the payload's Go-helper
 #                 basenames (build.py's GO_LIBGO class table is the home of
