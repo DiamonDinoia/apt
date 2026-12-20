@@ -32,6 +32,9 @@ permissions:
 concurrency:
   group: repo
   cancel-in-progress: false
+  # The default queue (single) cancels a pending run when a newer one
+  # joins: a branch sweep cancelled the push build of cdeb752.
+  queue: max
 
 jobs:
   plan:
