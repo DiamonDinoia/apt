@@ -531,8 +531,11 @@ else
     fi
     fail "install $PKG=$VERSION refused WITHOUT the recorded signature '$sig' — the refusal text drifted (re-measure)"
   else
-    fail "install $PKG=$VERSION: $(tail -n 2 "$out/install.log" | head -n 1)"
+    fail "install $PKG=$VERSION failed"
   fi
+  # The reason (a postinst error, an unmet Depends) sits above dpkg's summary.
+  note "        the end of the apt and dpkg log:"
+  tail -n 12 "$out/install.log" | cut -c1-200 | sed 's/^/        /' >> "$out/report"
   echo "$rc" > "$out/rc"; exit 1
 fi
 st=$(dpkg-query -W -f '${Status}' "$PKG" 2>/dev/null || true)
