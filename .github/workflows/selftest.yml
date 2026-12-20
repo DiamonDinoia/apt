@@ -1,0 +1,22 @@
+name: selftest
+
+# The offline selftests of build.py and mirror.py on every push, so a branch
+# proves them before it merges. Before this, build.py --selftest ran only in
+# the nightly on main (test_repo.sh check 11) and mirror.py selftest only in
+# the dispatch-only validate-failure-modes.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: build.py selftest
+        run: python3 build.py --selftest
+      - name: mirror.py selftest
+        run: python3 mirror.py selftest
