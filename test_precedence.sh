@@ -546,7 +546,7 @@ our_marker() { # link our_version
     local out m=${2#*ce} ; m=${m%%-*}
     out=$("$1" --version 2>&1 | head -1) || fail "$1 does not answer --version"
     case $out in
-        *STUB-DEBIAN*) fail "$1 answers the stand-in marker before the handover" ;;
+        *STUB-DEBIAN*) fail "$1 answers the stand-in marker, not our payload" ;;
         *"$m"*) : ;;
         *) fail "$1 --version is '$out', not carrying our payload version $m" ;;
     esac
@@ -890,21 +890,46 @@ chmod 755 "$work/lib/leg_b.sh"
 
 # --- LEG C shared pieces ----------------------------------------------------
 cat > "$work/lib/leg_c_common.sh" <<'SH'
-# Expected Inst/Upg/Remv sets, computed from the stub index + dpkg prestate +
-# live policy (never hardcoded). forward|reverse as $1; JSON on stdout.
+# Expected Inst/Upg/Remv sets, never hardcoded: the family's side from the stub
+# index + dpkg prestate, the archive's side from apt itself. A model of the
+# archive's side failed each time sid moved (issues 15 and 21). forward|reverse
+# as $1; JSON on stdout. "control NAME..." runs the archive query alone.
 expect_sets() {
-    python3 - "$1" <<'PY'
+    python3 - "$@" <<'PY'
 import json, re, subprocess, sys
+sys.path.insert(0, "/tlib")
+from ledger import parse_sim
 
 direction = sys.argv[1]
 FAMILY = ["g++-16", "g++-16-x86-64-linux-gnu", "gcc-16", "gcc-16-base",
           "gcc-16-x86-64-linux-gnu", "cpp-16", "cpp-16-x86-64-linux-gnu",
           "libgcc-16-dev", "libstdc++-16-dev"]
-LOCKSTEP = ["libgcc-s1", "libstdc++6"]  # + gcc-16-base; see forward rule
 
 def cmp(a, op, b):
     return subprocess.run(["dpkg", "--compare-versions", a, op, b],
                           check=False).returncode == 0
+
+def archive_side(names):
+    """The (inst, upg) names apt needs to bring in only NAMES from here."""
+    names = sorted(names)
+    if not names:
+        return [], []
+    out = subprocess.run(["apt-get", "-s", "install", *names],
+                         capture_output=True, text=True, check=True).stdout
+    inst, upg, remv = parse_sim(out)
+    if remv or not (inst or upg):
+        sys.exit(f"archive_side: {names} gave no clean ledger:\n{out}")
+    # a package from our repo is not the archive's side: never expect it
+    origins = [*inst.items(), *((n, o) for n, (_, o) in upg.items())]
+    ours = [n for n, origin in origins
+            if any(o.startswith("diamondinoia:") for o in origin.split(", "))]
+    if ours:
+        sys.exit(f"archive_side: {names} pulls {ours} from our repo:\n{out}")
+    return list(inst), list(upg)
+
+if direction == "control":
+    archive_side(sys.argv[2:])
+    sys.exit(0)
 
 # the stub index: name -> (version, [(dep, op, ver)])
 idx = {}
@@ -927,55 +952,22 @@ for line in out.splitlines():
     p, v = line.split("\t")
     installed[p.split(":")[0]] = v
 
-def live_candidate(name):
-    out = subprocess.run(["apt-cache", "policy", name],
-                         capture_output=True, text=True, check=True).stdout
-    m = re.search(r"^ *Candidate: (\S+)$", out, re.M)
-    c = m.group(1) if m else "(none)"
-    return None if c == "(none)" else c
-
 if direction == "forward":
     W = idx["g++-16"][0]
-    closure = set()
+    closure, unmet = set(), set()
     def visit(n):
         if n in closure or n not in idx: return
         closure.add(n)
         for dn, op, dv in idx[n][1]:
             if op == "=":
                 visit(dn)
+            elif dn not in installed or op and not cmp(installed[dn], op, dv):
+                unmet.add(dn)
     visit("g++-16"); visit("libstdc++-16-dev")
-    inst, upg = [], []
+    inst, upg = archive_side(unmet)
     for n in sorted(closure):
         if n in installed and installed[n] != W: upg.append(n)
         elif n not in installed: inst.append(n)
-    # gcc-16-base: fresh install only where the archive has none (trixie);
-    # else the stub relations floor it at the live candidate C and apt must
-    # upgrade any older installed base, dragging the runtime with it via its
-    # strict (= base) deps. The runtime moves to its own live candidate, which
-    # a newer gcc source can build; that candidate's strict deps come along.
-    C = live_candidate("gcc-16-base")
-    basev = installed.get("gcc-16-base")
-    if C is None and basev is None:
-        inst.append("gcc-16-base")
-    elif C is not None and basev is not None and cmp(basev, "lt", C):
-        upg.append("gcc-16-base")
-        for m in LOCKSTEP:
-            mv, mc = installed.get(m), live_candidate(m)
-            if mv is None or mc is None or mv == mc:
-                continue
-            upg.append(m)
-            show = subprocess.run(["apt-cache", "show", f"{m}={mc}"],
-                                  capture_output=True, text=True,
-                                  check=True).stdout
-            dep = re.search(r"^Depends: (.*)$", show, re.M)
-            for dn, dv in re.findall(r"([^\s,|:]+)(?::\S+)? \(= ([^)]+)\)",
-                                     dep.group(1) if dep else ""):
-                if dn == "gcc-16-base":
-                    continue
-                if dn not in installed:
-                    inst.append(dn)
-                elif installed[dn] != dv:
-                    upg.append(dn)
     print(json.dumps({"inst": sorted(set(inst)), "upg": sorted(set(upg)),
                       "remv": []}))
 else:
@@ -1006,12 +998,31 @@ else:
                     remv.add(n); changed = True
                     break
     # ours lands as a downgrade (Inst-with-old ledger line); its Depends pull
-    # only what the prestate lacks, from the distribution archive (measured:
-    # libc6-dev and libxml2 on both baselines today)
-    ext = sorted(n for n in ours["depends"] if n not in installed)
-    print(json.dumps({"inst": sorted(ext), "upg": ["gcc-16"],
+    # only what the prestate lacks, from the distribution archive
+    inst, upg = archive_side(n for n in ours["depends"] if n not in installed)
+    print(json.dumps({"inst": sorted(inst), "upg": sorted(["gcc-16", *upg]),
                       "remv": sorted(remv)}))
 PY
+}
+# Committed positive control on a real simulation: the archive query must
+# refuse our package, first as an Inst line, then as an Upg line over an old
+# stand-in.
+archive_control() {
+    local kind out stub_db=/tmp/control-deb
+    for kind in Inst Upg; do
+        if [ "$kind" = Upg ]; then
+            stub_reset; stub gcc-16 0 ""
+            dpkg -i "$stub_db"/gcc-16_0_amd64.deb >/dev/null
+        fi
+        out=$(expect_sets control "gcc-16=$V_gcc_16" 2>&1) &&
+            fail "leg-C control: an $kind line from our repo was accepted"
+        grep -q "^archive_side: .*'gcc-16'.* from our repo" <<<"$out" ||
+            fail "leg-C control: the $kind case failed for another reason: $out"
+        grep -q "^Inst gcc-16 $([ "$kind" = Upg ] && echo '\[0\] ')(" <<<"$out" ||
+            fail "leg-C control: the $kind case did not simulate an $kind line"
+        ok "leg-C control: the archive query refuses an $kind line from our repo"
+    done
+    dpkg --purge gcc-16 >/dev/null
 }
 SH
 
@@ -1023,6 +1034,7 @@ set -euo pipefail
 . /tlib/gcc16_family.sh
 . /tlib/leg_c_common.sh
 prep
+archive_control
 
 echo "== LEG C forward: ours installed, then g++-16 + libstdc++-16-dev requested"
 apt-get -y install "gcc-16=$V_gcc_16" >/dev/null
@@ -1091,6 +1103,7 @@ set -euo pipefail
 . /tlib/gcc16_family.sh
 . /tlib/leg_c_common.sh
 prep
+archive_control
 
 echo "== LEG C reverse: full stand-in stack, then our bundle by path"
 gcc16_stubs
@@ -1118,7 +1131,7 @@ set -e
     fail "leg-C reverse: the real downgrade proceeds without --allow-downgrades"
 grep -qi downgrad /tmp/nodown.log ||
     fail "leg-C reverse: the flagless refusal is not a downgrade complaint"
-dpkg-query -W -f '${Version}' gcc-16 | grep -q '16\.' ||
+[ "$(dpkg-query -W -f '${Version}' gcc-16)" = "$GCC16_STUB_W" ] ||
     fail "leg-C reverse: the refused attempt still touched the dpkg state"
 ok "leg-C reverse: without --allow-downgrades the attempt refuses (rc=$rc), state untouched"
 
@@ -1138,7 +1151,8 @@ python3 /tlib/ledger.py /tmp/expect.json /tmp/sim.log /tmp/real.log /tmp/post.tx
 # non-conflicted split cpp-16 survives, runtime is untouched
 dpkg-query -W -f '${Status}\n' gcc-16-base 2>/dev/null | grep -q '^install ok installed' ||
     fail "leg-C reverse: gcc-16-base was removed though the denylist keeps it"
-apt-mark showauto | grep -qx 'gcc-16-base' ||
+auto=$(apt-mark showauto)  # captured: grep -q would kill the producer (leg A)
+grep -qx 'gcc-16-base' <<<"$auto" ||
     fail "leg-C reverse: gcc-16-base did not survive as an auto (orphan)"
 dpkg-query -W -f '${Status}\n' cpp-16 2>/dev/null | grep -q '^install ok installed' ||
     fail "leg-C reverse: cpp-16 was removed though ours never conflicts it"
@@ -1159,8 +1173,7 @@ done
 [ -d /opt/gcc-16 ] || fail "leg-C reverse: /opt/gcc-16 absent after the downgrade"
 [ "$(readlink -f /usr/bin/gcc-16)" = /opt/gcc-16/bin/gcc ] ||
     fail "leg-C reverse: /usr/bin/gcc-16 is not our symlink"
-gcc-16 --version 2>/dev/null | grep -q '16\.2\.0' ||
-    fail "leg-C reverse: gcc-16 --version is not our payload"
+our_marker gcc-16 "$V_gcc_16"
 ok "leg-C reverse: conflicted splits and their revision-bearing dependents removed exactly"
 echo "PASS leg-crev"
 SH
