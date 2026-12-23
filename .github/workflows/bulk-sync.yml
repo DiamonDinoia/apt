@@ -147,7 +147,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EVENT: ${{ github.event_name }}
-          RESULT: failed
+          RESULT: ${{ needs.sync.result }}
         run: |
           issue=$(gh issue list --label bulk-sync-failure --state open --json number -q '.[0].number')
           if [ -n "$issue" ]; then
