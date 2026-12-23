@@ -56,8 +56,8 @@ The pin file sets a priority for each package this repository serves: 600
 for the wrapper and repository packages, which then win over Debian's
 default 500; 500 for passthrough packages, which compete with the original
 package on version; 100 for compiler-namespace packages; -1 for every other
-package, which apt then refuses to install from this repository. The same
-package also adds the apt sources and
+package, which apt then never selects on its own: only a command that names
+the version installs it. The same package also adds the apt sources and
 keys of nine third-party repositories: brave, github-cli, google-cloud-cli,
 llvm, nvidia-container-toolkit, onlyoffice, tailscale, vscode and yazi. The
 pin file does not cover those sources; they stay at apt's default priority
