@@ -437,7 +437,8 @@ prep() {
     # The bootstrap attaches third-party sources a workstation wants; this
     # suite tests the compiler-namespace pin, not those feeds. Keep the
     # baseline's own source plus ours, repointed at the local signed build.
-    ( cd /etc/apt/sources.list.d && rm -f brave.sources cursor.sources github-cli.sources \
+    ( cd /etc/apt/sources.list.d && rm -f brave.sources \
+        claude-desktop.sources cursor.sources github-cli.sources \
         google-cloud-cli.sources llvm.sources nvidia-container-toolkit.sources \
         onlyoffice.sources tailscale.sources vscode.sources yazi.sources )
     printf 'Types: deb\nURIs: file:///repo\nSuites: /\nSigned-By: /etc/apt/keyrings/diamondinoia.gpg\n' \

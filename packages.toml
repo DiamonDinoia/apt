@@ -315,6 +315,14 @@ components = "main"
 key = "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg"
 key_sha256 = "c85e85aa3d1783ffaa649ee8dbbc22af7f87192d304602d37e3018226b394788"
 
+[repos.claude-desktop]
+uris = "https://downloads.claude.ai/claude-desktop/apt/stable"
+suites = "stable"
+components = "main"
+architectures = "amd64 arm64"
+key = "https://downloads.claude.ai/claude-desktop/key.asc"
+key_sha256 = "bd70a5e4a268002704024ceba7f8446024114e94f3f0bdd11c23a9e592be81c6"
+
 # The name is fixed: the cursor package's postinst rewrites cursor.sources, and
 # a second file for the same URI with another Signed-By makes apt refuse both.
 # The package also ships the grok-build command.

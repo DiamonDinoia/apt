@@ -102,7 +102,7 @@ the files it ships, so a changed pin or key offers an upgrade.
 The bootstrap package also installs these third-party apt sources with the keys
 that verify them:
 
-    brave  cursor  github-cli  google-cloud-cli  llvm
+    brave  claude-desktop  cursor  github-cli  google-cloud-cli  llvm
     nvidia-container-toolkit  onlyoffice  tailscale  vscode  yazi
 
 Every key is fetched at build time and checked against a SHA-256 in
