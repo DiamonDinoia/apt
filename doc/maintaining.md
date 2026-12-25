@@ -102,8 +102,8 @@ the files it ships, so a changed pin or key offers an upgrade.
 The bootstrap package also installs these third-party apt sources with the keys
 that verify them:
 
-    brave  github-cli  google-cloud-cli  llvm  nvidia-container-toolkit
-    onlyoffice  tailscale  vscode  yazi
+    brave  cursor  github-cli  google-cloud-cli  llvm
+    nvidia-container-toolkit  onlyoffice  tailscale  vscode  yazi
 
 Every key is fetched at build time and checked against a SHA-256 in
 `packages.toml`; a rotated key fails the build, not the install. Two are

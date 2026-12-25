@@ -315,6 +315,17 @@ components = "main"
 key = "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg"
 key_sha256 = "c85e85aa3d1783ffaa649ee8dbbc22af7f87192d304602d37e3018226b394788"
 
+# The name is fixed: the cursor package's postinst rewrites cursor.sources, and
+# a second file for the same URI with another Signed-By makes apt refuse both.
+# The package also ships the grok-build command.
+[repos.cursor]
+uris = "https://downloads.cursor.com/aptrepo"
+suites = "stable"
+components = "main"
+architectures = "amd64 arm64"
+key = "https://downloads.cursor.com/keys/anysphere.asc"
+key_sha256 = "9d2adcc95efdf65e6e76f964968734551ab70181634781f9d5952b271895ec03"
+
 [repos.github-cli]
 uris = "https://cli.github.com/packages/"
 suites = "stable"
