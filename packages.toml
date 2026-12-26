@@ -6,8 +6,8 @@
 # index beside them.
 #
 # install = "deb"         download a .deb and unpack it into /
-# install = "member"      download an archive and place one executable in
-#                         /usr/bin
+# install = "member"      download one executable into /usr/bin; `member` names
+#                         it when the payload is an archive
 # install = "tree"        download an archive, unpack the application into
 #                         /opt/<name>, symlink the launcher into /usr/bin
 # install = "passthrough" serve a fork-built .deb bit-identical
@@ -26,8 +26,8 @@
 # applies `text_re` to it; the regex's named groups drive the `url` and
 # `version` templates.
 #
-# A release entry names an `asset` only when build.py's default_asset() matches
-# more than one file: a passthrough takes <name>_<version>_(amd64|all).deb,
+# A release entry names an `asset` only when build.py's default_asset() does not
+# match exactly one file: a passthrough takes <name>_<version>_(amd64|all).deb,
 # anything else the one x86-64 Linux file of its install type.
 
 [act]
@@ -57,11 +57,14 @@ license = "MPL-2.0"
 [galaxybudsclient]
 install = "member"
 repo = "timschneeb/GalaxyBudsClient"
-member = "GalaxyBudsClient"
+asset = '^GalaxyBudsClient_Linux_64bit_Portable\.bin$'
 description = "Unofficial manager for Samsung Galaxy Buds"
 homepage = "https://github.com/timschneeb/GalaxyBudsClient"
 license = "GPL-3.0"
-depends = "libc6, libstdc++6, libgcc-s1, libx11-6, libfontconfig1, bluez"
+# The program needs all but the first three only at run time, so ldd does not show
+# them. icu-devtools follows Debian's current libicuNN; libglib2.0-bin has the
+# gsettings that the theme code starts.
+depends = "libc6, libstdc++6, libgcc-s1, libx11-6, libice6, libsm6, libfontconfig1, icu-devtools, libglib2.0-bin, bluez"
 desktop_name = "Galaxy Buds Client"
 desktop_categories = "Audio;AudioVideo;Settings;"
 icon = "audio-headset"
@@ -147,7 +150,7 @@ description = "Multiplayer code editor"
 homepage = "https://zed.dev"
 license = "GPL-3.0 and Apache-2.0"
 section = "editors"
-depends = "libc6, libasound2t64, libfontconfig1, libwayland-client0, libxkbcommon0"
+depends = "libc6, libasound2t64, libfontconfig1, libglib2.0-0, libwayland-client0, libxkbcommon0"
 desktop_name = "Zed"
 desktop_categories = "Development;IDE;TextEditor;"
 wm_class = "dev.zed.Zed"

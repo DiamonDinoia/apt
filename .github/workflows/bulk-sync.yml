@@ -54,7 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120 # estimate is well under an hour; a hang must not hold the shared lock for 6 h
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # mirror.py is stdlib-only python (>= 3.11; runners ship newer) plus
       # the preinstalled, GH_TOKEN-authenticated gh CLI; xz payloads stream

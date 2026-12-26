@@ -10,8 +10,8 @@
 3. `python3 build.py` builds `out/`: the debs, `Packages`, `Release`, and with
    `GPG_KEY_ID` set also `InRelease`, `Release.gpg` and `KEY.gpg`.
 4. `./test_repo.sh`, then `./test_install.sh`.
-5. The publish step uploads changed assets to the `repo` release and deletes
-   assets no longer in the index.
+5. The publish step uploads the changed debs to the `repo` release, then the
+   index, and then deletes the assets that are no longer in the index.
 6. `./test_gcc17.sh` runs the published-path battery.
 
 The validate workflows run the container suites out of band:
@@ -37,7 +37,8 @@ merged spec, the single interface every test reads.
 Append a block to `packages.toml`. `install` picks the shape:
 
     deb          download a .deb and unpack it into /
-    member       download an archive, place one executable in /usr/bin
+    member       download one executable into /usr/bin; `member` names it when
+                 the payload is an archive
     tree         unpack into /opt/<name>, symlink the launcher into /usr/bin,
                  write a desktop entry
     passthrough  serve a fork-built .deb bit-identical, keeping its maintainer
@@ -48,8 +49,8 @@ The version resolves from a GitHub release (`repo`), a JSON feed
 redirect target (`url` + `version_re`). A release entry needs no `asset`: a
 passthrough takes `<name>_<version>_(amd64|all).deb` and the newest version,
 anything else the one x86-64 Linux file of its install type, never a musl or
-debug build. Set `asset` (and `version_re`) only when that default matches
-more than one file; the build fails then. A `repo` must be public: the nightly
+debug build. Set `asset` (and `version_re`) only when that default does not
+match exactly one file; the build fails then. A `repo` must be public: the nightly
 reads it with the workflow's `GITHUB_TOKEN`, and that token gets a 404 from a
 private repository. When an upstream read fails, the nightly keeps the last
 published .deb and fails at the end. `defer_to_debian = true` moves the name
@@ -133,7 +134,8 @@ Bundle names use Debian's spelling where Debian has one. Versions are
 both below every version shape the archive spells, which is proven with
 `dpkg --compare-versions` against the recorded corpus. Majors are probed from
 the payload, so the day trunk becomes 18 that upload probes 18 and is named
-for it. Bundle `Depends` come from the recorded NEEDED-soname union, plus
+for it. The old major keeps its newest nightly until a stable release of that
+major is mirrored. Bundle `Depends` come from the recorded NEEDED-soname union, plus
 `libc6-dev` always and `libxml2` when the payload ships gcobol.
 
 ### The gcc-17 partition
@@ -187,7 +189,7 @@ before its assets upload. If that release has no assets, the newest older
 release with a match stands in, the build prints `WARN`, and the run stays
 green. An empty release cannot be a rename, so this fallback has no time
 limit. A release whose assets all miss the pattern gets the same fallback
-for `GRACE_DAYS` (7) days in `build.py`, then stops the build as a rename.
+for `GRACE_DAYS` (1) day in `build.py`, then stops the build as a rename.
 The fallback reads the 100 newest releases only. A payload whose
 bytes disagree with the pinned hash dies at the package's hash gate
 (`did not match`), and a tarball truncated past the hash dies in extraction
@@ -198,7 +200,13 @@ A series-wide glob over an unversioned-analog cross family aborts apt with
 
 A package that fails its rebuild keeps its last published .deb in the index,
 and the run still goes red. The nightly names each such package in
-`failed-packages.txt`, and the failure job opens the issue.
+`failed-packages.txt`, and the failure job opens the issue. The bootstrap and
+the `diamondinoia-repo-*` packages do the same when a vendor key changes or its
+server is down.
+
+A package whose content changes at a published version needs a `BINNMU` entry in
+`build.py`. The build prints `WARN` for an entry whose base version is gone. Drop
+that entry.
 
 ## Test suites
 
@@ -209,6 +217,8 @@ and the run still goes red. The nightly names each such package in
   files. Positive controls back every class.
 - `test_install.sh` installs every wrapper and passthrough package alone in a
   clean `debian:sid` container; package names as arguments test a subset.
+  A `member` program must also answer `--version`, and the programs of a `tree`
+  must find each library: both fail when `depends` misses one.
   `apt_install.sh` does each install. When a sid transition leaves a Debian
   dependency that Debian alone cannot install, the package is only a warning,
   but only if its deb is byte-identical to the published one. Otherwise the
@@ -223,7 +233,8 @@ and the run still goes red. The nightly names each such package in
 - `test_failure_modes.sh` carries the failure-mode arms the other suites do
   not duplicate: the mutated listing, truncated tarballs, the mirror
   ghost-asset control, the version-order gate, and the RELR measurements
-  recorded into `exceptions.json`.
+  recorded into `exceptions.json`. `--offline` runs the controls that need no
+  container, and `selftest.yml` does that on every push.
 - `test_gcc17.sh` runs after publishing: released bootstrap install, upgrade
   of a stale pinned install, `gcc-17` from the published index, and the
   payload's compile battery.

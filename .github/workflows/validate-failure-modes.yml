@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # apt-utils (apt-ftparchive, dpkg-scanpackages) for build.py's repo
       # writeout: the runner image no longer ships it.
@@ -57,11 +57,13 @@ jobs:
       - name: Run the failure-modes suite
         env:
           GITHUB_TOKEN: ${{ github.token }}
+        # The default shell has no pipefail, so tee would hide a red suite.
+        shell: bash
         run: ./test_failure_modes.sh | tee suite.log
 
       - name: Upload the measured exceptions.json and the suite log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: failure-modes-${{ github.run_id }}
           path: |

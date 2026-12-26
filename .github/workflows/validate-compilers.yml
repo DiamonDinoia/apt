@@ -43,7 +43,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       empty: ${{ steps.plan.outputs.empty }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install packaging tools
         run: |
           for attempt in 1 2 3; do
@@ -131,7 +131,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # apt-utils (apt-ftparchive, dpkg-scanpackages) for build.py's repo
       # writeout: the runner image no longer ships it.
       - name: Install packaging tools
@@ -175,7 +175,7 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install packaging tools
         run: |
           for attempt in 1 2 3; do

@@ -37,7 +37,7 @@ jobs:
         baseline: [sid, trixie]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # dpkg-dev + apt-utils for the repo writeout (dpkg-scanpackages,
       # apt-ftparchive); gpg for the throwaway signing key the suite

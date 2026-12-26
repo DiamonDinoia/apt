@@ -52,7 +52,9 @@
 #                         a name-prefix twin never matches), failed-packages.txt
 #                         names only the failure and the run exits 75. An
 #                         Architecture: all passthrough whose upstream answers
-#                         404 (a repo gone private) keeps its _all.deb. Second
+#                         404 (a repo gone private) keeps its _all.deb. A
+#                         vendor key that changed or is down keeps the published
+#                         repo package or bootstrap. Second
 #                         arm: no published copy, so the run aborts on the
 #                         original failure and is not 75. Offline throughout;
 #                         the release lookup is served from a fake.
@@ -102,15 +104,18 @@
 # 47 MB k1-gcc payload for the truncation control. Everything scratch lives
 # under one mktemp dir, removed on exit.
 #
-# Usage: ./test_failure_modes.sh [--remeasure]
+# Usage: ./test_failure_modes.sh [--remeasure | --offline]
+#   --offline runs only the controls that need no container and no payload.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")" && pwd)
 EXC=$root/exceptions.json
 remeasure=0
 [ "${1:-}" = "--remeasure" ] && remeasure=1
+offline=0
+[ "${1:-}" = "--offline" ] && offline=1
 
-engine=$(command -v podman || command -v docker) || {
+[ "$offline" = 1 ] || engine=$(command -v podman || command -v docker) || {
   echo "FAIL  no podman or docker; this check cannot run"; exit 1; }
 
 for tool in dpkg-deb curl python3; do
@@ -620,7 +625,7 @@ serves("empty latest, older than the grace window", "2.0.0",
        build.GRACE_DAYS + 1)
 other = ["tool-3.0.0-aarch64.deb"]
 serves("latest with only unmatched assets, inside the grace window", "2.0.0",
-       1, other)
+       build.GRACE_DAYS / 2, other)
 stops("latest with only unmatched assets, past the grace window",
       build.GRACE_DAYS + 1, other)
 stops("empty latest and no older match", 1, older=False)
@@ -901,6 +906,14 @@ asset = '^ctl-private_[^_]+_all\\.deb$'
 version_re = '^ctl-private_([^_]+)_all\\.deb$'
 description = "keep-published control"
 homepage = "https://example.invalid"
+
+[repos.ctl-vendor]
+separate = true
+uris = "https://example.invalid/apt"
+suites = "/"
+key = "https://example.invalid/key.gpg"
+key_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+description = "keep-published control"
 ''')
 (scratch / "catalog.json").write_text(
     json.dumps({"packaged": [], "trunk_families": {}, "debian": {}}))
@@ -927,6 +940,9 @@ old_old = make_deb("ctl-broken", "1.1.0")
 # ctl-private publishes Architecture: all, as every passthrough of a plain
 # data package does; its upstream went private, so resolve() reads a 404.
 private = make_deb("ctl-private", "1.29", "all")
+# The vendor serves a key that does not match key_sha256.
+vendor = make_deb("diamondinoia-repo-ctl-vendor", "1.0+00000000", "all")
+boot = make_deb(build.BOOTSTRAP, "1.7+00000000", "all")
 
 # resolve() reads this through its own _RELEASES cache: ctl-good-99.tar.gz
 # resolves; the renamed upstream asset leaves ctl-broken matching nothing,
@@ -939,9 +955,11 @@ build._RELEASES[f"{build.API}/repos/ctl/upstream/releases/latest"] = {
 
 API_RELEASE = f"{build.API}/repos/{build.SELF}/releases/tags/repo"
 API_PRIVATE = f"{build.API}/repos/ctl/private/releases/tags/builds"
+KEPT = [private, vendor, boot]
 PUBLISHED = [
-    {"name": private.name,
-     "browser_download_url": "https://example.invalid/debs/" + private.name}]
+    {"name": deb.name,
+     "browser_download_url": "https://example.invalid/debs/" + deb.name}
+    for deb in KEPT]
 state = {}
 state["listing"] = {"assets": PUBLISHED + [
     {"name": old_new.name,
@@ -954,7 +972,9 @@ state["listing"] = {"assets": PUBLISHED + [
 state["downloads"] = {
     "https://example.invalid/debs/" + old_new.name: old_new.read_bytes(),
     "https://example.invalid/debs/" + old_old.name: old_old.read_bytes(),
-    "https://example.invalid/debs/" + private.name: private.read_bytes()}
+    "https://example.invalid/key.gpg": b"a rotated key",
+    **{"https://example.invalid/debs/" + deb.name: deb.read_bytes()
+       for deb in KEPT}}
 
 def fake_urlopen(req, *args, **kwargs):
     url = req.full_url if isinstance(req, urllib.request.Request) else req
@@ -980,12 +1000,15 @@ assert not (out / "ctl-broken-bpf_9.9.9_amd64.deb").exists(), \
     "kept the name-prefix twin"
 names = (build.ROOT / "failed-packages.txt").read_text().splitlines()
 assert (out / private.name).is_file(), "kept _all.deb missing"
-assert names == ["ctl-broken", "ctl-private"], names
+assert names == ["ctl-broken", "ctl-private",
+                 "diamondinoia-repo-ctl-vendor"], names
+assert (out / vendor.name).is_file(), "kept repo package missing"
 packages = (out / "Packages").read_text()
 assert old_new.name in packages, "index lost the kept deb"
 assert private.name in packages, "index lost the kept _all.deb"
 print("ok    failing wrapper keeps its newest published .deb, run exits 75")
 print("ok    a 404 passthrough keeps its published _all.deb")
+print("ok    a rotated vendor key keeps the published repo package")
 
 # Arm 2: nothing was ever published for the failing package, so the run must
 # abort on the original resolve failure (never exit 75) and write no report.
@@ -1024,23 +1047,39 @@ urllib.request.urlopen = fake_urlopen
 assert rc == 75, f"transient listing error left rc {rc}, want 75"
 assert calls["n"] >= 2, f"the listing answered once ({calls['n']} call); no retry"
 print("ok    a transient listing error retries and the run still exits 75")
+
+# Arm 4: the bootstrap fetches vendor keys too. It is built only under a signing
+# key, and index() needs a real one, so index() is a stub here.
+def key_outage(*_):
+    raise SystemExit("ctl: vendor key outage")
+
+build.bootstrap, build.index = key_outage, lambda: None
+os.environ["GPG_KEY_ID"] = "ctl"
+rc = build.main()
+assert rc == 75, f"a vendor key outage in the bootstrap left rc {rc}, want 75"
+assert (build.OUT / boot.name).is_file(), "kept bootstrap missing"
+names = (build.ROOT / "failed-packages.txt").read_text().splitlines()
+assert build.BOOTSTRAP in names, names
+print("ok    a vendor key outage keeps the published bootstrap")
 PYEOF
   stamp ctl_keep_published
 }
 
 # ---------------------------------------------------------------- main
+want="ctl_mutated_listing ctl_version_corpus ctl_ghost ctl_exceptions ctl_keep_published"
 ctl_mutated_listing
 ctl_version_corpus
 ctl_ghost
-ctl_truncated
-ctl_relr
+if [ "$offline" = 0 ]; then
+  want+=" ctl_truncated ctl_relr"
+  ctl_truncated
+  ctl_relr
+fi
 ctl_exceptions
 ctl_keep_published
 
 # Stub-out tripwire: a run that skipped a control cannot pass.
-missing=$(comm -13 <(sort "$tmp/stamps") \
-  <(printf '%s\n' ctl_truncated ctl_mutated_listing ctl_ghost \
-     ctl_version_corpus ctl_relr ctl_exceptions ctl_keep_published | sort))
+missing=$(comm -13 <(sort "$tmp/stamps") <(tr ' ' '\n' <<<"$want" | sort))
 [ -z "$missing" ] || { echo "FAIL  controls did not run: $missing"; exit 1; }
 
 echo "==> all failure-mode controls green ($(wc -l < "$tmp/stamps") controls)"

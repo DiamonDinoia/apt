@@ -238,14 +238,12 @@ if shard_i < 1 or shard_i > shard_n:
 slot = [n for i, n in enumerate(names) if i % shard_n == shard_i - 1]
 
 emit = {n: b for n, b in spec["bundles"].items() if b.get("state") == "emit"}
-by_family = {b["family"]: n for n, b in emit.items()}
 selected, pending_slot = [], []
 for n in slot:
-    if n in emit:
-        selected.append(n)
-    elif n in by_family:
-        selected.append(by_family[n])
-    else:
+    # A trunk family emits one bundle per major.
+    hits = [n] if n in emit else [m for m, b in emit.items() if b["family"] == n]
+    selected += hits
+    if not hits:
         pending_slot.append(n)
 
 pending_total = spec["meta"]["pending_bundles"]

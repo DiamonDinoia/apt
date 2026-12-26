@@ -357,7 +357,12 @@ for pkg in $WANT; do
         if [ ! -x "/usr/bin/$bin" ]; then
             printf 'FAIL  %-18s /usr/bin/%s absent\n' "$pkg" "$bin"; rc=1; continue
         fi
-        what="/usr/bin/$bin"
+        # On disk is not enough: a library that `depends` forgets stops the start.
+        if ! timeout 60 "/usr/bin/$bin" --version </dev/null >/tmp/version 2>&1; then
+            printf 'FAIL  %-18s /usr/bin/%s --version: %s\n' "$pkg" "$bin" \
+                "$(head -c 200 /tmp/version | tr '\n' ' ')"; rc=1; continue
+        fi
+        what="/usr/bin/$bin starts"
     elif src=$(dpkg -L "$pkg" | grep '^/etc/apt/sources.list.d/.*\.sources$'); then
         # A repository package installs no program, so the property to check is
         # that apt can fetch and verify the source it added with the key it
@@ -408,6 +413,16 @@ for pkg in $WANT; do
         if (( (8#$(stat -c %a "/opt/$pkg") & 5) != 5 )); then
             printf 'FAIL  %-18s /opt/%s not world-enterable (mode %s)\n' \
                 "$pkg" "$pkg" "$(stat -c %a "/opt/$pkg")"
+            rc=1; continue
+        fi
+        # A library that is neither installed nor in the tree is one that
+        # `depends` forgets. ldd exits 1 on a script, hence the `|| :`.
+        lost=$(find "$target" "/opt/$pkg" -maxdepth 2 -type f -perm -u+x ! -name '*.so*' -exec ldd {} + 2>/dev/null |
+            awk '/not found/{ print $1 }' | sort -u | while read -r l; do
+                [ -n "$(find "/opt/$pkg" -name "$l" -print -quit)" ] || echo "$l"
+            done) || :
+        if [ -n "$lost" ]; then
+            printf 'FAIL  %-18s libraries missing: %s\n' "$pkg" "$(tr '\n' ' ' <<<"$lost")"
             rc=1; continue
         fi
         what="$(du -sh "/opt/$pkg" | cut -f1) in /opt/$pkg -> ${target#/opt/$pkg/}"

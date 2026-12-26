@@ -12,7 +12,7 @@ where there is nothing to license around.
 Four install shapes exist, chosen by `install` in packages.toml:
 
   deb         download a .deb and unpack it into /
-  member      download an archive and place one executable in /usr/bin
+  member      download one executable, bare or in an archive, into /usr/bin
   tree        download an archive and place the whole application in /opt
   passthrough serve a .deb from the fork it was built in, bit-identical
 
@@ -204,8 +204,9 @@ _RELEASES: dict[str, dict] = {}
 # cancelled release job leaves it empty for days (watchexec v2.9.0). An empty
 # release cannot be a rename, so the previous release stands in until assets
 # appear. A release whose assets all miss the pattern is either mid-upload or
-# a rename; it gets this many days before it fails the build.
-GRACE_DAYS = 7
+# a rename; it gets this many days before it fails the build. The slowest upload
+# in 387 releases of the packaged upstreams took 16.7 h.
+GRACE_DAYS = 1
 
 
 def unfinished(release: dict) -> bool:
@@ -363,9 +364,11 @@ def resolve(name: str, spec: dict) -> dict:
     match = re.search(spec["version_re"], final)
     if not match:
         raise SystemExit(f"{name}: {spec['version_re']!r} does not match {final}")
+    # The versioned URL: the pinned hash stops matching spec["url"] the moment
+    # the publisher releases.
     return {
         "version": match.group(1),
-        "url": spec["url"],
+        "url": final,
         "source": f"{name}_{match.group(1)}{Path(final).suffix}",
         "sha256": None,
     }
@@ -483,6 +486,8 @@ def unpack_command(spec: dict, source: str, dest: str) -> str:
     """Shell writing one member to stdout, or exploding an archive into dest."""
     zipped = source.endswith(".zip")
     if spec["install"] == "member":
+        if "member" not in spec:       # the payload is the executable itself
+            return 'cat "$tmp/payload"'
         return (f'unzip -p "$tmp/payload" {spec["member"]}' if zipped
                 else f'tar -xaOf "$tmp/payload" {spec["member"]}')
     # Most archives wrap the application in one directory, which is stripped so
@@ -1415,8 +1420,12 @@ DRIFT_ADMITTED = {
 
 # binNMUs (Developer's Reference 5.12.2.1): a package whose content changed
 # at an unchanged version gets +bN, which refuse_republish demands. The value
-# is the full version, so an entry fails the package once its base moves on.
+# is the full version, so an entry does nothing once its base moves on.
 BINNMU = {
+    # postinst fetches the versioned URL
+    "discord": "1.0.177+b1",
+    "zed": "1.33.0+b1",
+    "zoom": "7.3.0.7663+b1",
     # ncurses Depends of the bundled gdb (issue 18)
     "gcc-11-mips-linux-gnu": "11~ce11.2.0-1+b1",
     "gcc-11-powerpc-linux-gnu": "11~ce11.2.0-1+b1",
@@ -1430,8 +1439,10 @@ def binnmu(name: str, version: str) -> str:
     if pinned is None:
         return version
     if pinned.rpartition("+b")[0] != version:
-        raise SystemExit(f"{name}: BINNMU names {pinned}, but the version is "
-                         f"now {version}; drop the entry")
+        # stderr: --dump-spec prints JSON on stdout.
+        print(f"WARN {name}: BINNMU names {pinned}, but the version is now "
+              f"{version}; drop the entry", file=sys.stderr)
+        return version
     return pinned
 
 
@@ -1599,23 +1610,31 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
                 "smoke": rec["smoke"],
             }
             continue
-        name, triplet = fam, rec.get("triplet")
-        try:
-            row = max(candidates, key=lambda r: r["date"])
-            name, triplet = trunk_bundle_identity(fam, rec, row)
-            analysis = row["analysis"]
-            upstream = analysis.get("gcc_version") \
-                or analysis.get("clang_version")
-            plans[name] = plan(
-                name, family=fam, series=str(row["major"]),
-                regime=rec["regime"], triplet=triplet,
-                version=binnmu(name, f"{row['major']}~trunk{row['date']}"),
-                upstream=upstream, analysis=analysis, asset=row["asset"],
-                sha=row["sha256"], size=row["size"], smoke=rec["smoke"])
-        except (Exception, SystemExit) as err:
-            if not isolate:
-                raise
-            plans[name] = {"name": name, "state": "failed", "error": str(err)}
+        # The newest row of each major: when trunk moves to the next one, the
+        # package of the old major must not leave the index.
+        newest = {r["major"]: r for r in
+                  sorted(candidates, key=lambda r: r["date"])}
+        for row in newest.values():
+            name, triplet = fam, rec.get("triplet")
+            try:
+                name, triplet = trunk_bundle_identity(fam, rec, row)
+                # A mirrored stable release replaces the snapshots of its major.
+                if plans.get(name, {}).get("state") in ("emit", "failed"):
+                    continue
+                analysis = row["analysis"]
+                upstream = analysis.get("gcc_version") \
+                    or analysis.get("clang_version")
+                plans[name] = plan(
+                    name, family=fam, series=str(row["major"]),
+                    regime=rec["regime"], triplet=triplet,
+                    version=binnmu(name, f"{row['major']}~trunk{row['date']}"),
+                    upstream=upstream, analysis=analysis, asset=row["asset"],
+                    sha=row["sha256"], size=row["size"], smoke=rec["smoke"])
+            except (Exception, SystemExit) as err:
+                if not isolate:
+                    raise
+                plans[name] = {"name": name, "state": "failed",
+                               "error": str(err)}
     return plans, pending
 
 
@@ -1916,6 +1935,69 @@ def selftest() -> int:
            plans.get("gcc-at0-powerpc64", {}).get("version")
            == "8.2.1~ceat0-1")
 
+    # --- trunk rollover: when trunk moves to major 25, clang-24 keeps its
+    # newest snapshot until a stable release of major 24 is mirrored.
+    def trunk_row(major: int, date: str) -> dict:
+        asset = f"clang-{major}-trunk{date}.tar.xz"
+        return {"asset": asset, "sha256": "0" * 64, "size": 1,
+                "family": "clang-trunk", "major": major, "date": date,
+                "analysis": {"bin": ["clang"], "clang_version": f"{major}.0.0",
+                             "needed": [], "has_binutils": True,
+                             "root": {"strip": 1}}}
+    trunk_rows = {r["asset"]: r for r in (
+        trunk_row(25, "20270103"), trunk_row(24, "20270102"),
+        trunk_row(24, "20270101"))}
+    stable = {**mini_c["packaged"][0], "name": "clang-24", "series": "24",
+              "version": "24.1.0", "asset": "clang-24.1.0.tar.xz"}
+    stable_row = {**trunk_row(24, ""), "asset": stable["asset"], "family": "clang"}
+    stable_row["analysis"] = {**stable_row["analysis"], "clang_version": "24"}
+    for label, packaged, extra, want in (
+            ("both majors ship", [], {}, "24~trunk20270102"),
+            ("an unmirrored stable does not displace the snapshot",
+             [stable], {}, "24~trunk20270102"),
+            ("a mirrored stable replaces the snapshot",
+             [stable], {stable["asset"]: stable_row}, "24~ce24.1.0-1")):
+        plans, _ = bundle_plans(
+            {"packaged": packaged, "debian": {}, "trunk_families": {
+                "clang-trunk": {"rename": "clang-{major}-trunk{date}",
+                                "regime": "debian", "smoke": "fail",
+                                "triplet": HOST_TRIPLET}}},
+            {"meta": {"repo": "r", "release": "rel"},
+             "rows": {**trunk_rows, **extra}})
+        got = {n: p["version"] for n, p in plans.items()}
+        expect(f"trunk rollover: {label}",
+               got == {"clang-24": want, "clang-25": "25~trunk20270103"},
+               str(got))
+
+    # --- a member payload is the executable itself or an archive holding it
+    for spec, source, want in (
+            ({}, "t.bin", 'cat "$tmp/payload" > /usr/bin/t\n'),
+            ({"member": "x"}, "t.zip", 'unzip -p "$tmp/payload" x > /usr/bin/t\n'),
+            ({"member": "x"}, "t.tar.gz",
+             'tar -xaOf "$tmp/payload" x > /usr/bin/t\n')):
+        text = render_scripts("t", {"install": "member", **spec},
+                              {"url": "https://invalid.invalid/t",
+                               "source": source}, "0" * 64)["postinst"]
+        expect(f"member postinst unpacks {source}", want in text)
+
+    # --- a redirecting URL pins the versioned target: the redirect itself
+    # serves other bytes as soon as the publisher releases.
+    target = "https://cdn.invalid/1.0.9/t-1.0.9.deb"
+    real_open = urllib.request.urlopen
+
+    def redirected(req):
+        body = io.BytesIO()
+        body.geturl = lambda: target
+        return body
+    urllib.request.urlopen = redirected
+    try:
+        info = resolve("t", {"url": "https://invalid.invalid/latest",
+                             "version_re": r"/([0-9.]+)/"})
+    finally:
+        urllib.request.urlopen = real_open
+    expect("a redirecting URL resolves to its versioned target",
+           (info["version"], info["url"]) == ("1.0.9", target), str(info))
+
     # --- rendered maintscripts carry no placeholder, from template or value.
     # S3c passed the package name through a VALUE where .format() does not
     # re-scan, shipping /usr/bin/{name} literally on every tree self-link;
@@ -2158,11 +2240,8 @@ def selftest() -> int:
            and dpkg_lt(base, f"{base}+b1"))
     expect("a package without a binNMU keeps its version",
            binnmu("gcc-99", base) == base)
-    try:
-        binnmu("gcc-11-mips-linux-gnu", "11~ce11.3.0-1")
-        expect("a stale binNMU entry fails the package", False, "no exception")
-    except SystemExit as e:
-        expect("a stale binNMU entry fails the package", "drop" in str(e), str(e))
+    expect("a stale binNMU entry leaves the new version alone",
+           binnmu("gcc-11-mips-linux-gnu", "11~ce11.3.0-1") == "11~ce11.3.0-1")
 
     print("selftest:", "clean" if rc == 0 else "FAILURES above")
     return rc
@@ -2468,11 +2547,18 @@ def main() -> int:
                          "compiler bundles emitted — refusing an empty repo")
 
     key = os.environ.get("GPG_KEY_ID")
+    # Both fetch vendor keys, and one vendor's outage must not stop the rest.
     if key:
-        bootstrap(specs, repos, pins, key)
+        try:
+            bootstrap(specs, repos, pins, key)
+        except (Exception, SystemExit) as err:
+            fail(BOOTSTRAP, err)
     for name, spec in repos.items():
         if spec.get("separate"):
-            repo_package(name, spec)
+            try:
+                repo_package(name, spec)
+            except (Exception, SystemExit) as err:
+                fail(f"diamondinoia-repo-{name}", err)
     index()
     for p in sorted(OUT.iterdir()):
         print(f"  {p.stat().st_size:>10,}  {p.name}")

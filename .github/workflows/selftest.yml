@@ -4,7 +4,8 @@ name: selftest
 # proves them before it merges. Before this, build.py --selftest ran only in
 # the nightly on main (test_repo.sh check 11) and mirror.py selftest only in
 # the dispatch-only validate-failure-modes. The RESULT: lines of the notify
-# jobs are checked here too.
+# jobs, the upload order of the Publish step and the failure-mode controls that
+# need no container are checked here too.
 on:
   push:
   workflow_dispatch:
@@ -16,10 +17,30 @@ jobs:
   selftest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
+      # apt-utils (apt-ftparchive) and dpkg-dev (dpkg-scanpackages) for the
+      # keep-published control: the runner image no longer ships them.
+      - name: Install packaging tools
+        run: |
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=5 && \
+               sudo apt-get install -y -o Acquire::Retries=5 dpkg-dev apt-utils; then
+              exit 0
+            fi
+            if [ "$attempt" != 3 ]; then
+              echo "apt-get attempt $attempt/3 failed; retrying in 5s" >&2
+              sleep 5
+            fi
+          done
+          echo "failed to install packaging tools after 3 attempts" >&2
+          exit 1
       - name: build.py selftest
         run: python3 build.py --selftest
       - name: mirror.py selftest
         run: python3 mirror.py selftest
       - name: notify RESULT lines
         run: ./tests/result_lines.sh
+      - name: Publish upload order
+        run: ./tests/publish_order.sh
+      - name: offline failure-mode controls
+        run: ./test_failure_modes.sh --offline

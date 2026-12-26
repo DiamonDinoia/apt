@@ -24,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Install packaging tools
         run: |
@@ -44,7 +44,7 @@ jobs:
       # Holds the few payloads whose publisher offers no checksum, which have to
       # be downloaded once per upstream version to be hashed. Everything else is
       # resolved from a published digest and never downloaded at all.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: dl
           key: payloads-${{ github.run_id }}
@@ -145,7 +145,9 @@ jobs:
           # change; apt refetches them atomically, so that pairing is safe.
           mapfile -t remotes < <(gh release view "$RELEASE_TAG" --json assets \
             --jq '.assets[] | .name + " " + .digest')
-          for f in out/*; do
+          # Debs first, InRelease last: the published index must never name a
+          # deb that is not there yet.
+          for f in out/*.deb out/{KEY.gpg,Packages,Packages.gz,Release,Release.gpg,InRelease}; do
             name=${f##*/}
             remote=$(printf '%s\n' ${remotes[@]+"${remotes[@]}"} | awk -v n="$name" '$1 == n {print $2}')
             local_sha="sha256:$(sha256sum "$f" | cut -d' ' -f1)"
