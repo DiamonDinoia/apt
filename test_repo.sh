@@ -84,9 +84,16 @@ done < <(awk '/^Package: /{p=$2} /^Version: /{print p, $2}' "$repo/Packages")
 pt=" $(python3 -c "import json
 print(' '.join(n for n, w in json.load(open('$spec'))['wrappers'].items()
                if w.get('install') == 'passthrough'))") "
+skiplist="$(dirname "$0")/failed-packages.txt"
 : > "$work/probes"
 for deb in "$repo"/*.deb; do
   pkg=$(dpkg-deb -f "$deb" Package)
+  # A kept package's old payload may be gone after an upstream rename, and that
+  # must not hold the other packages. The step after Publish reports the keep.
+  if grep -qxF "$pkg" "$skiplist" 2>/dev/null; then
+    printf 'ok    %-18s keeps its published deb, payload not probed\n' "$pkg"
+    continue
+  fi
   # A package with no postinst carries its own files and pins no payload, which
   # is true of the bootstrap package and of nothing else here.
   if ! script=$(dpkg-deb -I "$deb" postinst 2>/dev/null); then
@@ -438,7 +445,6 @@ n100=0
 nran=0
 # A kept package's planned version is not what out/ serves (check 1 binds the
 # kept version), so its row would fail here for the keep alone.
-skiplist="$(dirname "$0")/failed-packages.txt"
 while IFS=$'\t' read -r pkg ver; do
   [ -n "$pkg" ] || continue
   nran=$((nran + 1))

@@ -15,6 +15,9 @@
 #
 # Usage: ./test_install.sh [package ...]   (default: every package in the index)
 #
+# Exit 75: only packages failed, and install-failed.txt names them. Exit 1: a
+# check of the repository itself failed.
+#
 # The repository must be signed, so a throwaway key is generated when GPG_KEY_ID
 # is unset and the build is repeated with it.
 set -uo pipefail
@@ -74,7 +77,8 @@ echo "ok    apt_install.sh --parse names libonnxruntime1.23 in the 2026-12-08 re
 # The merged spec is the single test interface: wrapper shapes and `with`,
 # bundle markers (install == "bundle"), defer groups and repos all read here.
 spec=$(mktemp)
-trap 'rm -f "$spec"; [ -n "${gnupg:-}" ] && rm -rf "$gnupg"' EXIT
+trap 'rm -f "$spec"; [ -n "${xserver:-}" ] && "$engine" rm -fv "$xserver" >/dev/null
+      [ -n "${gnupg:-}" ] && rm -rf "$gnupg"' EXIT
 python3 "$root/build.py" --dump-spec > "$spec"
 
 if [[ $# -gt 0 ]]; then
@@ -310,6 +314,19 @@ fi
 exit $rc
 SCRIPT
 rc=$?
+: > "$root/install-failed.txt"
+
+# The X server for the window check below. It has its own container because xvfb
+# installs Mesa, which hides a graphics driver that `depends` forgets. xev writes
+# one MapNotify per opened window to the socket volume.
+xserver=$("$engine" run -d --rm -v /tmp/.X11-unix -e DEBIAN_FRONTEND=noninteractive debian:sid bash -ec '
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends xvfb x11-utils
+  chmod 1777 /tmp/.X11-unix
+  Xvfb :7 -screen 0 1280x800x24 -ac -displayfd 1 | { read -r; echo "X server ready"
+    exec stdbuf -oL xev -display :7 -root -event substructure > /tmp/.X11-unix/windows; }')
+grep -m1 '^X server ready' < <("$engine" logs -f "$xserver" 2>&1) ||
+  { echo "FAIL  no X server for the window check"; exit 1; }
 
 for pkg in $wrappers; do
   echo "==> $pkg"
@@ -321,7 +338,7 @@ for pkg in $wrappers; do
 s = json.load(open('$spec'))
 w = s['wrappers'].get('$pkg') or s['bundles'].get('$pkg', {})
 print(' '.join(w.get('links', {})))")
-  "$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
+  "$engine" run --rm -i --volumes-from "$xserver" -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
       -e "WANT=$pkg" -e "LINKS=$links" \
       -e "INDICES=$(indices "${pkg#diamondinoia-repo-}")" debian:sid \
       bash -eo pipefail -s <<'SCRIPT'
@@ -331,6 +348,14 @@ sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.s
 
 apt-get update -qq
 /apt-install $WANT
+
+# As a user, start $2 and wait $1 seconds for a new window.
+opens_window() {
+    local seen; seen=$(wc -l < /tmp/.X11-unix/windows)
+    su -l user -c "DISPLAY=:7 ELECTRON_DISABLE_SANDBOX=1 $2" </dev/null >/tmp/start 2>&1 &
+    timeout "$1" grep -m1 MapNotify >/dev/null \
+        < <(tail -n "+$((seen + 1))" -f /tmp/.X11-unix/windows)
+}
 
 rc=0
 for pkg in $WANT; do
@@ -439,14 +464,32 @@ for pkg in $WANT; do
     done
     [ -z "$LINKS" ] || what="$what, $(wc -w <<<"$LINKS") links"
 
+    # ldd does not show a library that the program opens at run time. Without
+    # it a desktop program stops before its first window.
+    entry=$(cat <(dpkg -L "$pkg") "/var/lib/$pkg.files" 2>/dev/null |
+        grep -m1 '^/usr/share/applications/.*\.desktop$') || :
+    if [ -n "$entry" ]; then
+        useradd -m user
+        # Every desktop login has these; galaxybudsclient does not create them.
+        su -l user -c 'mkdir -p .config .local/share'
+        if opens_window 2 true; then
+            printf 'FAIL  %-18s control: `true` opened a window\n' "$pkg"; rc=1; continue
+        fi
+        if ! opens_window 120 "$(sed -n '/^Exec=/{ s/^Exec=//; s/ *%.*//; p; q }' "$entry")"; then
+            printf 'FAIL  %-18s opens no window: %s\n' "$pkg" \
+                "$(tail -c 400 /tmp/start | tr '\n' ' ')"; rc=1; continue
+        fi
+        what="$what, opens a window"
+    fi
+
     printf 'ok    %-18s %s\n' "$pkg" "$what"
 done
 
 exit $rc
 SCRIPT
   status=$?
-  if [ $status -eq 75 ]; then blocked "$pkg" || rc=1
-  elif [ $status -ne 0 ]; then rc=1; fi
+  if [ $status -eq 0 ] || { [ $status -eq 75 ] && blocked "$pkg"; }; then continue; fi
+  echo "$pkg" >> "$root/install-failed.txt"
 done
 
 # Each passthrough package gets the user path: the same bootstrap, the extras
@@ -479,7 +522,7 @@ dpkg-query -W -f '${Status}' "$WANT" | grep -F 'install ok installed' >/dev/null
     { echo "FAIL  $WANT not configured"; exit 1; }
 files=0; missing=0
 while IFS= read -r f; do
-    [ -f "$f" ] || continue
+    [ -d "$f" ] && continue
     files=$((files + 1))
     [ -e "$f" ] || missing=$((missing + 1))
 done < <(dpkg -L "$WANT")
@@ -489,9 +532,10 @@ done < <(dpkg -L "$WANT")
 exit $rc
 SCRIPT
   status=$?
-  if [ $status -eq 75 ]; then blocked "$pkg" || rc=1
-  elif [ $status -ne 0 ]; then rc=1; fi
+  if [ $status -eq 0 ] || { [ $status -eq 75 ] && blocked "$pkg"; }; then continue; fi
+  echo "$pkg" >> "$root/install-failed.txt"
 done
 
+[ "$rc" -ne 0 ] || [ ! -s "$root/install-failed.txt" ] || rc=75
 echo "install_exit=$rc"
 exit $rc

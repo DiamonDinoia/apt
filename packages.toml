@@ -5,7 +5,8 @@
 # Built packages render to out/<name>_<version>_amd64.deb plus the signed flat
 # index beside them.
 #
-# install = "deb"         download a .deb and unpack it into /
+# install = "deb"         download a .deb and unpack it into /; `depends` adds to
+#                         the Depends of that .deb
 # install = "member"      download one executable into /usr/bin; `member` names
 #                         it when the payload is an archive
 # install = "tree"        download an archive, unpack the application into
@@ -98,6 +99,8 @@ version_re = 'prod/([0-9.]+)/zoom_amd64\.deb'
 description = "Video conferencing client"
 homepage = "https://zoom.us"
 license = "Proprietary, Zoom Terms of Service"
+# Zoom's own Depends misses these; without the first two it opens no window.
+depends = "libegl1, libgl1, libasound2t64, libgomp1, libnss3"
 
 # Replaces the unofficial jetbrains-ppa S3 bucket, which serves an IDE over
 # plain HTTP. The tarball comes from JetBrains' own release feed, which also
@@ -150,7 +153,8 @@ description = "Multiplayer code editor"
 homepage = "https://zed.dev"
 license = "GPL-3.0 and Apache-2.0"
 section = "editors"
-depends = "libc6, libasound2t64, libfontconfig1, libglib2.0-0, libwayland-client0, libxkbcommon0"
+# zed opens libvulkan.so.1 at run time and does not start without a driver.
+depends = "libc6, libasound2t64, libfontconfig1, libglib2.0-0, libvulkan1, libwayland-client0, libxkbcommon0, mesa-vulkan-drivers | vulkan-icd"
 desktop_name = "Zed"
 desktop_categories = "Development;IDE;TextEditor;"
 wm_class = "dev.zed.Zed"

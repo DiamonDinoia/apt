@@ -595,10 +595,11 @@ def build(name: str, spec: dict, info: dict, deb: Path) -> None:
                 f"({measured})")
         sha = measured
         if spec["install"] == "deb":
-            depends = subprocess.run(
+            upstream = subprocess.run(
                 ["dpkg-deb", "-f", str(payload), "Depends"],
                 capture_output=True, text=True, check=True,
-            ).stdout.strip() or depends
+            ).stdout.strip()
+            depends = ", ".join(filter(None, (upstream, spec.get("depends")))) or depends
 
     for script, text in render_scripts(name, spec, info, sha).items():
         path = control / script
@@ -1424,8 +1425,9 @@ DRIFT_ADMITTED = {
 BINNMU = {
     # postinst fetches the versioned URL
     "discord": "1.0.177+b1",
-    "zed": "1.33.0+b1",
-    "zoom": "7.3.0.7663+b1",
+    # the versioned URL, then the graphics Depends
+    "zed": "1.33.0+b2",
+    "zoom": "7.3.0.7663+b2",
     # ncurses Depends of the bundled gdb (issue 18)
     "gcc-11-mips-linux-gnu": "11~ce11.2.0-1+b1",
     "gcc-11-powerpc-linux-gnu": "11~ce11.2.0-1+b1",
@@ -2044,10 +2046,9 @@ def selftest() -> int:
                f"{len(flp['links'])} links, moved names "
                f"{sorted(n for n in set(got) | set(fix['exclusions']) if got.get(n) != fix['exclusions'].get(n))}")
     # --- pending gate: payloads without an analyzed manifest row are skipped
-    # and counted, never silently emitted. The completed mirror leaves pending
-    # at zero; dropping one row must move exactly its payload into the count.
-    expect("the completed mirror leaves zero pending", pending == 0,
-           str(pending))
+    # and counted, never silently emitted. Dropping one row must move exactly
+    # its payload into the count. The count itself is above zero for some days
+    # after a catalog refresh; `test_compilers.sh --sweep` demands zero.
     victim = plans["gcc-16"]["payload"]["asset"]
     rowless = {**manifest,
                "rows": {k: v for k, v in manifest["rows"].items()
@@ -2339,6 +2340,9 @@ def bootstrap(specs: dict, repos: dict, pins: dict[str, list[str]],
 
 
 def index() -> None:
+    # apt-ftparchive would hash the files of an earlier index() into the new one.
+    for stale in ("Release", "Release.gpg", "InRelease"):
+        (OUT / stale).unlink(missing_ok=True)
     packages = OUT / "Packages"
     with packages.open("wb") as f:
         run(["dpkg-scanpackages", "--multiversion", ".", "/dev/null"],
@@ -2439,6 +2443,9 @@ def main() -> int:
                              "and exit (offline; the single test interface)")
     parser.add_argument("--selftest", action="store_true",
                         help="run the offline bundle-rule controls and exit")
+    parser.add_argument("--hold", nargs="+", metavar="PACKAGE",
+                        help="put the published .deb of these packages back "
+                             "into out/, index it again and exit")
     args = parser.parse_args()
 
     specs = tomllib.loads((ROOT / "packages.toml").read_text())
@@ -2446,6 +2453,16 @@ def main() -> int:
 
     if args.selftest:
         return selftest()
+
+    if args.hold:
+        for name in args.hold:
+            for deb in OUT.glob(f"{name}_*.deb"):
+                deb.unlink()
+            keep_published(name)
+        index()
+        with (ROOT / "failed-packages.txt").open("a") as f:
+            f.writelines(f"{name}\n" for name in args.hold)
+        return 0
 
     catalog, manifest, _exceptions = load_bundle_inputs()
     plans, pending = bundle_plans(catalog, manifest, isolate=True)
@@ -2504,6 +2521,15 @@ def main() -> int:
         if plans[name]["state"] == "failed" \
                 and (not args.only or name in args.only):
             fail(name, SystemExit(plans[name]["error"]))
+
+    # A refreshed catalog names releases that the mirror does not hold yet. A
+    # published series keeps its .deb until then, or Publish would delete it.
+    for name in sorted(plans):
+        if plans[name]["state"].startswith("pending") \
+                and (not args.only or name in args.only) \
+                and any(a["name"].startswith(f"{name}_")
+                        for a in published_assets()):
+            keep_published(name)
 
     for name in sorted(emittable):
         plan = emittable[name]

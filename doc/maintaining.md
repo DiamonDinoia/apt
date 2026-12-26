@@ -129,6 +129,12 @@ each protect their own newest). A family whose keys cannot be listed is
 skipped for pruning; assets that never finished uploading are corrupt
 leftovers and are still removed.
 
+Only a person refreshes `catalog.json`. The weekly `validate-compilers` run fails
+when the catalog is over 30 days old and a packaged series has a newer release.
+Then run `python3 catalog.py generate`, read the diff and commit it. `bulk-sync`
+mirrors 40 payloads per day, and each series keeps its published .deb until its
+new payload is mirrored.
+
 Bundle names use Debian's spelling where Debian has one. Versions are
 `<series>~ce<upstream>-R` for stables and `<major>~trunk<date>` for nightlies,
 both below every version shape the archive spells, which is proven with
@@ -202,7 +208,10 @@ A package that fails its rebuild keeps its last published .deb in the index,
 and the run still goes red. The nightly names each such package in
 `failed-packages.txt`, and the failure job opens the issue. The bootstrap and
 the `diamondinoia-repo-*` packages do the same when a vendor key changes or its
-server is down.
+server is down. So does a package that fails `test_install.sh`:
+`build.py --hold` puts its published .deb back, and the other packages go live.
+A failed check of the repository itself still stops the publish. So does a failed
+package that has no published .deb.
 
 A package whose content changes at a published version needs a `BINNMU` entry in
 `build.py`. The build prints `WARN` for an entry whose base version is gone. Drop
@@ -219,6 +228,8 @@ that entry.
   clean `debian:sid` container; package names as arguments test a subset.
   A `member` program must also answer `--version`, and the programs of a `tree`
   must find each library: both fail when `depends` misses one.
+  A program with a desktop entry must also open a window, because `ldd` does not
+  show a library that the program opens at run time.
   `apt_install.sh` does each install. When a sid transition leaves a Debian
   dependency that Debian alone cannot install, the package is only a warning,
   but only if its deb is byte-identical to the published one. Otherwise the

@@ -1048,7 +1048,64 @@ assert rc == 75, f"transient listing error left rc {rc}, want 75"
 assert calls["n"] >= 2, f"the listing answered once ({calls['n']} call); no retry"
 print("ok    a transient listing error retries and the run still exits 75")
 
-# Arm 4: the bootstrap fetches vendor keys too. It is built only under a signing
+# Arm 4: a package that fails its install test goes back to the published .deb;
+# the others stay as built, and the index is made again without a trace of the
+# first one.
+good_old = make_deb("ctl-good", "9.9.8")
+state["listing"]["assets"].append(
+    {"name": good_old.name,
+     "browser_download_url": "https://example.invalid/debs/" + good_old.name})
+state["downloads"]["https://example.invalid/debs/" + good_old.name] = \
+    good_old.read_bytes()
+build._PUBLISHED = None
+sys.argv = ["build", "--hold", "ctl-good"]
+rc = build.main()
+sys.argv = ["build"]
+assert rc == 0, f"--hold left rc {rc}, want 0"
+assert (out / good_old.name).is_file(), "--hold lost the published deb"
+assert not (out / "ctl-good_9.9.9_amd64.deb").exists(), "the failed deb is still in out/"
+assert (out / old_new.name).is_file(), "--hold dropped another package"
+packages = (out / "Packages").read_text()
+assert good_old.name in packages and "ctl-good_9.9.9" not in packages, packages
+assert not any(line.endswith(" Release")
+               for line in (out / "Release").read_text().splitlines()), \
+    "the new Release hashes the old one"
+names = (build.ROOT / "failed-packages.txt").read_text().splitlines()
+assert names[-1] == "ctl-good" and "ctl-broken" in names, names
+print("ok    --hold puts the published .deb of a failed install back and reports it")
+# Without a published copy it must stop: Publish deletes what out/ does not hold.
+sys.argv = ["build", "--hold", "ctl-lost"]
+try:
+    rc = build.main()
+except SystemExit as e:
+    assert "ctl-lost: no published" in str(e), e
+else:
+    raise AssertionError(f"--hold without a published copy returned {rc}")
+sys.argv = ["build"]
+print("ok    --hold stops when there is no published .deb to put back")
+
+# Arm 5: a refreshed catalog names a release that the mirror does not hold yet.
+# A published series keeps its .deb and is no failure; a new one just waits.
+gcc_old = make_deb("gcc-98", "98~ce98.1.0-1")
+asset = gcc_old.name.replace("~", ".")
+state["listing"]["assets"].append(
+    {"name": asset, "browser_download_url": "https://example.invalid/debs/" + asset})
+state["downloads"]["https://example.invalid/debs/" + asset] = gcc_old.read_bytes()
+(scratch / "catalog.json").write_text(json.dumps({
+    "packaged": [{"name": f"gcc-{n}", "asset": f"gcc-{n}.2.0.tar.xz",
+                  "family": "gcc", "series": str(n), "regime": "debian",
+                  "triplet": None, "smoke": "L2", "served": True}
+                 for n in (98, 99)],
+    "trunk_families": {}, "debian": {}}))
+rc = build.main()
+assert rc == 75, f"exit code {rc}, want 75"
+assert (out / asset).is_file(), "a pending series lost its published deb"
+assert not list(out.glob("gcc-99_*")), "a series that was never published is in out/"
+names = (build.ROOT / "failed-packages.txt").read_text().splitlines()
+assert not any(n.startswith("gcc-") for n in names), names
+print("ok    a series that waits for the mirror keeps its published .deb")
+
+# Arm 6: the bootstrap fetches vendor keys too. It is built only under a signing
 # key, and index() needs a real one, so index() is a stub here.
 def key_outage(*_):
     raise SystemExit("ctl: vendor key outage")

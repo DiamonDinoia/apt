@@ -114,8 +114,15 @@ jobs:
       # One container per package, so a dependency one package declares cannot
       # stand in for another that forgot to. Peak disk is one package, not all
       # of them, because each container is removed before the next starts.
+      # A package that fails (75) goes back to its published .deb, and the last
+      # step of this job names it. The other packages still go live.
       - name: Install each package alone in a clean Debian sid container
-        run: ./test_install.sh
+        run: |
+          rc=0
+          ./test_install.sh || rc=$?
+          [ $rc -eq 75 ] || exit $rc
+          xargs python3 build.py --hold < install-failed.txt
+          ./test_repo.sh
 
       # Debian's testing migration: the gcc-17 nightly goes live only after
       # its compile battery and ldd sweep pass against out/. A red gate stops

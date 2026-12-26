@@ -97,6 +97,9 @@ Commands:
   check      re-list the bucket live; every live key must be covered by the
              recorded packaged/skip/trunk-family/skip-family classes and vice
              versa; exit 0 clean, 2 naming every gap, 1 operational error
+  outdated   list each packaged series with a newer release in the live bucket;
+             exit 2 when the catalog is also more than OUTDATED_DAYS older than
+             the bucket, 1 operational error
   selftest   positive control: replay check's comparison over the recorded
              snapshot, clean and with the fixture mutations (fake key
              opt/gcc-99.1.0.tar.xz added, one skip removed); exits 0 only if
@@ -116,6 +119,7 @@ import sys
 import tarfile
 import urllib.request
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from pathlib import Path
 
 import build
@@ -1141,6 +1145,37 @@ def cmd_check() -> int:
     return 0
 
 
+# LLVM alone makes a point release every two weeks; one refresh a month is enough.
+OUTDATED_DAYS = 30
+
+
+def outdated(catalog: dict, live: dict) -> list[str]:
+    have = {e["name"]: e["key"] for e in catalog["packaged"]}
+    return [f"OUTDATED {e['name']}: {have.get(e['name'], 'not packaged')} -> {e['key']}"
+            for e in live["packaged"] if have.get(e["name"]) != e["key"]]
+
+
+def cmd_outdated() -> int:
+    catalog = json.loads(CATALOG.read_text())
+    listing = fetch_listing()
+    if not listing:
+        print("GUARD: empty bucket listing", file=sys.stderr)
+        return 1
+    # The CE yaml sets only the served flags, which this comparison ignores.
+    live = build_catalog(listing, catalog["meta"]["ce_yaml_ref"], {}, set(),
+                         catalog["debian"])
+    age = (datetime.fromisoformat(live["meta"]["listing_max_modified"])
+           - datetime.fromisoformat(catalog["meta"]["listing_max_modified"])).days
+    problems = outdated(catalog, live)
+    for p in problems:
+        print(p)
+    print(f"outdated: {len(problems)} series, catalog {age} days older than the bucket")
+    if problems and age > OUTDATED_DAYS:
+        print("run `python3 catalog.py generate` and commit catalog.json")
+        return 2
+    return 0
+
+
 def cmd_selftest() -> int:
     catalog = json.loads(CATALOG.read_text())
     snapshot = catalog["listing_keys"]
@@ -1172,6 +1207,16 @@ def cmd_selftest() -> int:
         for p in problems:
             print("  ", p)
         print(f"  names_fake={names_fake} names_removed={names_removed}")
+        rc = 1
+
+    newer = copy.deepcopy(catalog)
+    entry = newer["packaged"][0]
+    entry["key"] = fake
+    got = outdated(catalog, newer)
+    if outdated(catalog, catalog) == [] and len(got) == 1 and fake in got[0]:
+        print(f"selftest: outdated names only {entry['name']} after its key moved")
+    else:
+        print(f"selftest FAIL: outdated on one moved key returned {got}")
         rc = 1
 
     # Scrape routing control: a synthetic index fragment must bucket as
@@ -1220,6 +1265,8 @@ if __name__ == "__main__":
         sys.exit(cmd_generate())
     if cmd == "check":
         sys.exit(cmd_check())
+    if cmd == "outdated":
+        sys.exit(cmd_outdated())
     if cmd == "selftest":
         sys.exit(cmd_selftest())
     print(__doc__)
