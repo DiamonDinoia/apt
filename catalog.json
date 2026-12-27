@@ -6816,7 +6816,7 @@
     },
     "opt/.buildrevs/gcc_contracts_p4324": {
       "bytes": 59,
-      "modified": "2026-12-26T15:59:03.000Z"
+      "modified": "2026-12-27T22:56:23.000Z"
     },
     "opt/.buildrevs/gcc_coroutines": {
       "bytes": 59,
@@ -10345,6 +10345,10 @@
     "opt/gcc-contracts-p4324-trunk-20261226.tar.xz": {
       "bytes": 107426828,
       "modified": "2026-12-26T15:59:00.000Z"
+    },
+    "opt/gcc-contracts-p4324-trunk-20261227.tar.xz": {
+      "bytes": 107429648,
+      "modified": "2026-12-27T22:56:21.000Z"
     },
     "opt/gcc-cxx-coroutines-trunk-20260114.tar.xz": {
       "bytes": 98196260,
@@ -14834,6 +14838,7 @@
     "opt/gcc-contracts-p4324-trunk-20261218.tar.xz",
     "opt/gcc-contracts-p4324-trunk-20261220.tar.xz",
     "opt/gcc-contracts-p4324-trunk-20261226.tar.xz",
+    "opt/gcc-contracts-p4324-trunk-20261227.tar.xz",
     "opt/gcc-cxx-coroutines-trunk-20260114.tar.xz",
     "opt/gcc-cxx-coroutines-trunk-20260115.tar.xz",
     "opt/gcc-cxx-coroutines-trunk-20260122.tar.xz",
@@ -15713,14 +15718,14 @@
   ],
   "meta": {
     "byte_stability": "no wall-clock fields; a re-run over identical inputs (bucket listing, CE yaml at ce_yaml_ref, Debian indices) is byte-identical",
-    "ce_yaml_ref": "b496523c766888d53c481cfbdd771df1c9b5fd06",
-    "ce_yaml_url": "https://github.com/compiler-explorer/infra/archive/b496523c766888d53c481cfbdd771df1c9b5fd06.tar.gz",
+    "ce_yaml_ref": "29c67260fbd3976589ab1be79c02b19db9df3c79",
+    "ce_yaml_url": "https://github.com/compiler-explorer/infra/archive/29c67260fbd3976589ab1be79c02b19db9df3c79.tar.gz",
     "debian_sources": [
       "https://deb.debian.org/debian/dists/sid/main/binary-amd64/Packages.xz",
       "https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.xz"
     ],
     "expected_arch_source": "readelf -h on the host binutils (2.47 at generation), fed crafted ELF headers per e_machine",
-    "listing_max_modified": "2026-12-27T02:07:54.000Z",
+    "listing_max_modified": "2026-12-27T22:56:23.000Z",
     "listing_url": "https://s3.amazonaws.com/compiler-explorer/?list-type=2&prefix=opt/",
     "rotation_policy": "date-stamped out-of-scope families are recorded per family under skip_families: CE keeps only the last 5 nightly dates, so pinning keys would fail check daily"
   },
