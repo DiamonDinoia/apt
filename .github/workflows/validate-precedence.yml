@@ -24,10 +24,11 @@ permissions:
 
 # Read-only: the suite builds its repository in-runner and fetches stable
 # payloads only (never rotated), so unlike validate-compilers it does not
-# take the shared `repo` group. A hand dispatch may preempt a scheduled run.
+# take the shared `repo` group. A run is not cancelled by the next one, because
+# notify.py reads a cancelled run as a failure.
 concurrency:
   group: precedence-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   suite:
@@ -64,27 +65,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./test_precedence.sh --baseline ${{ matrix.baseline }} --legs ${{ github.event.inputs.legs || 'a,b,cfwd,crev' }}
 
-  notify-failure:
+  notify:
     needs: [suite]
     # A branch run reports to whoever dispatched it; only main opens issues.
-    if: (failure() || cancelled()) && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: always() && github.ref == 'refs/heads/main'
     permissions:
+      actions: write
+      contents: read
       issues: write
-    steps:
-      - name: Open an issue or comment on the open one
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          OWNER: ${{ github.repository_owner }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          EVENT: ${{ github.event_name }}
-          RESULT: ${{ needs.suite.result }}
-        run: |
-          issue=$(gh issue list --label validate-precedence-failure --state open --json number -q '.[0].number')
-          if [ -n "$issue" ]; then
-            gh issue comment "$issue" --body "@$OWNER Workflow run $RESULT (event: $EVENT): $RUN_URL"
-          else
-            gh label create validate-precedence-failure --color B60205 --force
-            gh issue create --title "validate-precedence failed" --label validate-precedence-failure --assignee "$OWNER" --body "@$OWNER Workflow run $RESULT (event: $EVENT): $RUN_URL"
-          fi
+    uses: ./.github/workflows/notify.yml
+    with:
+      results: ${{ join(needs.*.result) }}

@@ -1,0 +1,32 @@
+name: notify
+
+# The last job of each workflow that runs on a schedule. notify.py has the rules.
+on:
+  workflow_call:
+    inputs:
+      results:
+        description: "the result of each job of the caller, joined by commas"
+        required: true
+        type: string
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run again, open an issue or close it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          # In a called workflow, the github context is that of the caller.
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT: ${{ github.event_name }}
+          RESULTS: ${{ inputs.results }}
+        run: python3 notify.py
