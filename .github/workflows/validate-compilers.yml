@@ -1,9 +1,9 @@
 name: validate-compilers
 
 # The compiler container matrix (test_compilers.sh, D4) as the post-merge CI
-# sweep gate: full-sweep mode asserts the mirror covers every catalog payload,
-# so any payload dropping out of the mirror turns every cell red instead of
-# silently shrinking the floor. E23: the runner network beats the dev box for
+# sweep gate: full-sweep mode turns every cell red when more payloads are
+# missing from the mirror than one bulk-sync run adds, instead of silently
+# shrinking the floor. E23: the runner network beats the dev box for
 # the multi-hundred-MB mirrored payloads. Dispatched by hand for branch
 # sign-off, and scheduled weekly against main — the sweep pulls the whole
 # multi-GiB mirror floor, so daily would buy nothing over nightly's own
@@ -37,7 +37,8 @@ concurrency:
   queue: max
 
 jobs:
-  # catalog.json pins each compiler release, and only a person refreshes it.
+  # bulk-sync refreshes catalog.json each day. A catalog that is outdated for 30
+  # days shows that the refresh fails; the bulk-sync log has the reason.
   catalog-age:
     runs-on: ubuntu-latest
     steps:
@@ -171,9 +172,6 @@ jobs:
       - name: Run the shard
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # --sweep is the full-gate assertion: with the mirror complete it
-        # passes vacuously; any payload dropping out of the mirror turns
-        # every cell red instead of silently shrinking the floor.
         run: ./test_compilers.sh --shard "${{ matrix.shard }}" --baseline "${{ matrix.baseline }}" --sweep
 
   # The non-vacuity rule, proven against the live shard space: a slot that
@@ -216,27 +214,14 @@ jobs:
               cat control.log; exit 1; }
           echo "ok: empty shard $EMPTY refused ($(grep -c . control.log) log lines, 0 containers)"
 
-  notify-failure:
+  notify:
     needs: [catalog-age, plan, matrix, empty-shard-control]
     # A branch run reports to whoever dispatched it; only main opens issues.
-    if: (failure() || cancelled()) && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: always() && github.ref == 'refs/heads/main'
     permissions:
+      actions: write
+      contents: read
       issues: write
-    steps:
-      - name: Open an issue or comment on the open one
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          OWNER: ${{ github.repository_owner }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          EVENT: ${{ github.event_name }}
-          RESULT: ${{ contains(needs.*.result, 'failure') && 'failure' || 'cancelled' }}
-        run: |
-          issue=$(gh issue list --label validate-compilers-failure --state open --json number -q '.[0].number')
-          if [ -n "$issue" ]; then
-            gh issue comment "$issue" --body "@$OWNER Workflow run $RESULT (event: $EVENT): $RUN_URL"
-          else
-            gh label create validate-compilers-failure --color B60205 --force
-            gh issue create --title "validate-compilers failed" --label validate-compilers-failure --assignee "$OWNER" --body "@$OWNER Workflow run $RESULT (event: $EVENT): $RUN_URL"
-          fi
+    uses: ./.github/workflows/notify.yml
+    with:
+      results: ${{ join(needs.*.result) }}

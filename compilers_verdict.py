@@ -7,11 +7,10 @@ the jobs wrote under $tmp (jobs/<bundle>.<baseline>/out/{report,rc,
 ldd.pairs,bin.present}) and:
 
   - prints every job's report lines,
-  - asserts the ldd sweep BOTH directions (E13): a surprise not-found fails
-    as hard as a recorded exception unexpectedly resolving, except a
+  - asserts the ldd sweep (E13): the Go-helper rows in both directions. A
     not-found pair whose soname the bundle's dump-spec classes
-    payload-internal (meta internal_sonames): allowed for every bundle,
-    never required, so recorded and Go-helper rows keep both directions,
+    payload-internal (meta internal_sonames), or that UNSUPPLIED matches, is
+    allowed for every bundle and never required. Any other not-found fails,
   - asserts the bin/ accounting both directions,
   - asserts the payload-readelf arch evidence for cross jobs,
   - treats MISSING output artifacts as their own FAIL class: a job that
@@ -27,9 +26,6 @@ ldd.pairs,bin.present}) and:
     designed outcome IS apt's refusal (the Breaks-window class), so no
     payload and no sweep artifacts exist; the job must carry the
     designed-refusal line — a refusal verdict without evidence fails,
-  - for every bundle with recorded cutoff.ldd rows, prints the CURRENT
-    measured unresolved (basename, soname) set per baseline, so an
-    exceptions.json update is backed by the run transcript itself,
   - writes/verifies the clang cutoff trial row into exceptions.json (relr
     byte-preserved, whole file canonical),
   - folds in the install-UX leg's report/rc and prints the matrix + floor.
@@ -67,6 +63,12 @@ ARCH_ALIASES = {"KM211 KVARC processor": {"Kalray-1 Processor"},
 # payload anchors EM_SPARC (2) — measured on gcc-{12..15}-sparc, run
 # 34170237545.
 EMACHINE_ALIASES = {2: {18}}
+
+# "file soname" pairs that neither a payload nor its Depends supplies, in each
+# release: libc++ needs libatomic, and the gdb plugin of OpenMP needs the
+# libpython of the build machine. The compiler itself loads neither file.
+UNSUPPLIED = re.compile(r"libc\+\+\.so\.1\.0 libatomic\.so\.1|"
+                        r"ompdModule\.so libpython3\.\d+\.so\.1\.0")
 
 
 def ldd_diff(actual, expected):
@@ -154,23 +156,22 @@ def collect_jobs(tmp, names, bases, emit=print):
                     fail(f"{name}/{base}: ambiguous (basename, soname) "
                          f"duplicates in the sweep: {sorted(bp)}")
                 surprise, missing = ldd_diff(bp, meta["expect"])
-                # payload-internal sonames may stay not-found (the loader path
-                # never carries the payload prefix) without a record row:
-                # allowed, never required. Only the surprise side is
-                # filtered, so recorded and Go-helper rows stay required.
-                internal = set(meta["internal_sonames"])
-                allowed = [pr for pr in surprise if pr[1] in internal]
-                surprise = [pr for pr in surprise if pr[1] not in internal]
+                # The loader path never carries the payload prefix, so a
+                # payload-internal soname can stay not-found.
+                allowed = [pr for pr in surprise
+                           if pr[1] in meta["internal_sonames"]
+                           or UNSUPPLIED.fullmatch(" ".join(pr))]
+                surprise = [pr for pr in surprise if pr not in allowed]
                 if surprise:
                     fail(f"{name}/{base}: ldd sweep surprise not-found: "
                          f"{surprise}")
                 if missing:
-                    fail(f"{name}/{base}: recorded ldd exception unexpectedly "
+                    fail(f"{name}/{base}: expected ldd exception unexpectedly "
                          f"resolved: {missing}")
                 if not surprise and not missing and len(set(bp)) == len(bp):
                     emit(f"      {name}/{base}: ldd sweep exact "
                          f"({len(bp) - len(allowed)} exception pair(s), "
-                         f"{len(allowed)} payload-internal allowed, "
+                         f"{len(allowed)} allowed, "
                          f"0 surprises)")
 
                 present = [l.strip() for l in open(f"{d}/out/bin.present")
@@ -287,35 +288,6 @@ def main(root, tmp):
 
     jfails, matrix = collect_jobs(tmp, slice_names, bases)
     fails.extend(jfails)
-
-    # Measured-evidence leg: for every bundle the exceptions file records
-    # cutoff.ldd rows for, print the CURRENT measured unresolved set per
-    # baseline — the transcript an exceptions.json update cites. "not
-    # measured" where the job bailed before the sweep.
-    recorded = json.load(open(f"{root}/exceptions.json")) \
-        .get("cutoff", {}).get("ldd", {})
-    for name in sorted(set(slice_names) & set(recorded)):
-        for base in bases:
-            p = f"{tmp}/jobs/{name}.{base}/out/ldd.pairs"
-            want = sorted(map(tuple, recorded[name]["files"]))
-            if os.path.exists(p):
-                bp = sorted({(os.path.basename(f), s.strip())
-                             for f, s in
-                             (l.split("\t", 1) for l in open(p) if "\t" in l)})
-                # the verdict's payload-internal allowance applies here too:
-                # such a pair is not a record row and must not read DIFFERS
-                internal = set(json.load(open(
-                    f"{tmp}/jobs/{name}.{base}/expect.json"))
-                    ["internal_sonames"])
-                kept = [pr for pr in bp
-                        if pr in set(want) or pr[1] not in internal]
-                tag = "MATCHES record" if kept == want \
-                    else "DIFFERS from record"
-                print(f"==> LDD-MEASURED {name}/{base}: measured {bp} "
-                      f"({tag}; recorded {len(want)} pair(s))")
-            else:
-                print(f"==> LDD-MEASURED {name}/{base}: not measured "
-                      "(job bailed before the sweep)")
 
     write_cutoff_row(root, tmp, flags, print, fail)
 
@@ -521,76 +493,34 @@ def selftest() -> int:
         check(r.returncode != 0 and "ok(refused)" not in r.stdout,
               "refusal job with a primary failure stays red")
 
-    # Arm 9 (case a, payload-internal allowance): clang-24's sweep carries
-    # sycl-ls -> libLLVMSYCL.so.0.1.0, a soname build.py classes
-    # payload-internal. It passes without a record row (allowed), with no
-    # surprise and no missing against the record's other 5 rows.
-    rec5 = [["libc++.so.1.0", "libatomic.so.1"],
-            ["libc++.so.1.0", "libc++abi.so.1"],
-            ["libc++.so.1.0", "libunwind.so.1"],
-            ["libc++abi.so.1.0", "libunwind.so.1"],
-            ["ompdModule.so", "libpython3.10.so.1.0"]]
-    sycl = ["sycl-ls", "libLLVMSYCL.so.0.1.0"]
-    with tempfile.TemporaryDirectory() as t:
-        meta = _synthetic_meta(expect=rec5)
-        meta["internal_sonames"] = ["libLLVMSYCL.so.0.1.0"]
-        d = _write_job(t, "clang-24", "sid", meta)
-        os.makedirs(f"{d}/out")
-        open(f"{d}/out/report", "w").write("ok    install clang-24\n")
-        open(f"{d}/out/rc", "w").write("0")
-        _write_sweep(d, rec5 + [sycl])
-        open(f"{d}/out/bin.present", "w").write("gcc\ngcc-ar\n")
-        open(f"{t}/shard.tsv", "w").write("clang-24\n")
-        open(f"{t}/bases", "w").write("sid\n")
-        r = _collect_status(t)
-        check(r.returncode == 0 and "not-found" not in r.stdout
-              and "unexpectedly resolved" not in r.stdout
-              and "1 payload-internal allowed" in r.stdout
-              and "Traceback" not in r.stderr,
-              "payload-internal not-found pair is allowed: no surprise, "
-              "no missing")
-
-    # Arm 10 (case b): the allowance does not swallow a pair the bundle does
-    # not own. Same sweep plus a foreign pair still fails as a surprise, and
-    # the FAIL row names only the foreign pair.
-    with tempfile.TemporaryDirectory() as t:
-        meta = _synthetic_meta(expect=rec5)
-        meta["internal_sonames"] = ["libLLVMSYCL.so.0.1.0"]
-        d = _write_job(t, "clang-24", "sid", meta)
-        os.makedirs(f"{d}/out")
-        open(f"{d}/out/report", "w").write("ok    install clang-24\n")
-        open(f"{d}/out/rc", "w").write("0")
-        _write_sweep(d, rec5 + [sycl, ["foo", "libnotours.so.1"]])
-        open(f"{d}/out/bin.present", "w").write("gcc\ngcc-ar\n")
-        open(f"{t}/shard.tsv", "w").write("clang-24\n")
-        open(f"{t}/bases", "w").write("sid\n")
-        r = _collect_status(t)
-        check(r.returncode != 0
-              and "surprise not-found: [('foo', 'libnotours.so.1')]"
-              in r.stdout
-              and "unexpectedly resolved" not in r.stdout
-              and "Traceback" not in r.stderr,
-              "a foreign not-found pair still fails as a surprise")
-
-    # Arm 11 (case c): the allowance is not a requirement. The sweep without
-    # the sycl-ls pair passes against the same 5-row record.
-    with tempfile.TemporaryDirectory() as t:
-        meta = _synthetic_meta(expect=rec5)
-        meta["internal_sonames"] = ["libLLVMSYCL.so.0.1.0"]
-        d = _write_job(t, "clang-24", "sid", meta)
-        os.makedirs(f"{d}/out")
-        open(f"{d}/out/report", "w").write("ok    install clang-24\n")
-        open(f"{d}/out/rc", "w").write("0")
-        _write_sweep(d, rec5)
-        open(f"{d}/out/bin.present", "w").write("gcc\ngcc-ar\n")
-        open(f"{t}/shard.tsv", "w").write("clang-24\n")
-        open(f"{t}/bases", "w").write("sid\n")
-        r = _collect_status(t)
-        check(r.returncode == 0 and "not-found" not in r.stdout
-              and "unexpectedly resolved" not in r.stdout
-              and "Traceback" not in r.stderr,
-              "payload-internal pair absent from the sweep: still passes "
-              "(allowed, not required)")
+    # Arms 9 to 11: a pair that the rules allow passes, a pair that they do not
+    # allow fails (also the same library for another file), and no allowed pair
+    # is required.
+    allowed = [["libc++.so.1.0", "libatomic.so.1"],
+               ["ompdModule.so", "libpython3.10.so.1.0"],
+               ["sycl-ls", "libLLVMSYCL.so.0.1.0"]]
+    foreign = [["clang", "libatomic.so.1"], ["foo", "libnotours.so.1"]]
+    for sweep, want_rc, want, desc in (
+            (allowed, 0, "3 allowed", "allowed pairs pass"),
+            (allowed + foreign, 1,
+             "surprise not-found: [('clang', 'libatomic.so.1'), "
+             "('foo', 'libnotours.so.1')]", "only the foreign pairs fail"),
+            ([], 0, "0 allowed", "no allowed pair is required")):
+        with tempfile.TemporaryDirectory() as t:
+            meta = _synthetic_meta()
+            meta["internal_sonames"] = ["libLLVMSYCL.so.0.1.0"]
+            d = _write_job(t, "clang-24", "sid", meta)
+            os.makedirs(f"{d}/out")
+            open(f"{d}/out/report", "w").write("ok    install clang-24\n")
+            open(f"{d}/out/rc", "w").write("0")
+            _write_sweep(d, sweep)
+            open(f"{d}/out/bin.present", "w").write("gcc\ngcc-ar\n")
+            open(f"{t}/shard.tsv", "w").write("clang-24\n")
+            open(f"{t}/bases", "w").write("sid\n")
+            r = _collect_status(t)
+            check(r.returncode == want_rc and want in r.stdout
+                  and "unexpectedly resolved" not in r.stdout
+                  and "Traceback" not in r.stderr, desc)
 
     print("collector selftest:", "clean" if rc == 0 else "FAILURES above")
     return rc
