@@ -28,6 +28,9 @@ catalog.json sections:
                  the gcc/clang family stems) — all with the exact version
                  strings Debian ships. The inventory is ground truth; what
                  may be claimed from it is build.py's decision, not made here.
+                 A name that Debian removed stays recorded.
+  binnmu         package name -> +bN version of each bundle whose P/C/R a
+                 refresh changed at a published version
   packaged       list of entries:
     key            bucket key (opt/...)
     asset          payload basename
@@ -93,7 +96,8 @@ Decisions baked in (do not relitigate here):
 - gcc-ce-* is a mingw32ce (Windows CE) cross with no Debian analog: skip.
 
 Commands:
-  generate   fetch listing + CE infra yaml + Debian suites, write catalog.json
+  generate   fetch listing + CE infra yaml + Debian suites, write catalog.json;
+             bulk-sync.yml runs it daily and commits the result
   check      re-list the bucket live; every live key must be covered by the
              recorded packaged/skip/trunk-family/skip-family classes and vice
              versa; exit 0 clean, 2 naming every gap, 1 operational error
@@ -110,6 +114,7 @@ Requires python >= 3.11, stdlib only.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import io
 import json
@@ -134,7 +139,6 @@ INFRA_REPO = "https://api.github.com/repos/compiler-explorer/infra"
 INFRA_ARCHIVE = "https://github.com/compiler-explorer/infra/archive/{}.tar.gz"
 DEBIAN_INDEX = "https://deb.debian.org/debian/dists/{}/main/binary-amd64/Packages.xz"
 DEBIAN_SUITES = ("sid", "trixie")
-UA = {"User-Agent": "diamondinoia-apt catalog"}
 
 TRUNK_FAMILIES = (
     "gcc-trunk",
@@ -238,9 +242,8 @@ NAMED_SKIP_KEYS = {
 
 
 def fetch(url: str, timeout: int = 120) -> bytes:
-    req = urllib.request.Request(url, headers=UA)
     opener = lambda r: urllib.request.urlopen(r, timeout=timeout)
-    with build.urlopen(req, opener=opener) as r:
+    with build.urlopen(build.http(url), opener=opener) as r:
         return r.read()
 
 
@@ -655,43 +658,32 @@ _DEBIAN_STEMS_RE = re.compile(
     r"libgfortran|libobjc(?:\d|-)|libgomp|libatomic|libclang(?:\d|-(?!perl)|$)|"
     r"libc\+\+|libomp(?:\d|-(?!jonathonl))|libunwind-\d)")
 
-# Probe names the generate guard requires in each suite's recorded inventory;
-# all verified live 2026-09-04 (fetch DEBIAN_INDEX, match "^Package: <name>$").
-# trixie is frozen: its default series (gcc 14, LLVM 19) cannot rot away. sid
-# pins the resident default series, gcc 15 (default since 2025-08), and
-# gcc-12 as the long tail — sid carries each series for years (gcc-11..16
-# are all resident today), so a probe fails only after a real series
-# removal, which is the event this guard exists for.
-DEBIAN_SERIES_PROBES = {
-    "sid": (
-        "gcc-15", "gcc-12", "g++-15", "cpp-15", "gfortran-15", "gccgo-15",
-        "gdc-15", "gm2-15", "gccrs-15", "gcobol-15", "gnat-15", "gobjc-15",
-        "gobjc++-15", "libgcc-15-dev", "libstdc++-15-dev", "libgccjit-15-dev",
-        "libgcc-15-dev-arm64-cross", "libstdc++-15-dev-arm64-cross",
-        "cpp-15-aarch64-linux-gnu", "gfortran-15-aarch64-linux-gnu",
-        "gcc-15-base", "gcc-15-cross-base", "gcc-15-aarch64-linux-gnu-base",
-        "clang-19", "clang-tools-19", "clang-tidy-19", "clang-format-19",
-        "lld-19", "libomp-19-dev", "libc++-19-dev", "libc++1-18",
-    ),
-    "trixie": (
-        "gcc-14", "gcc-12", "g++-14", "cpp-14", "gfortran-14", "gccgo-14",
-        "gdc-14", "gm2-14", "gccrs-14", "gnat-14", "gobjc-14", "gobjc++-14",
-        "libgcc-14-dev", "libstdc++-14-dev", "libgccjit-14-dev",
-        "libgcc-14-dev-arm64-cross", "libstdc++-14-dev-arm64-cross",
-        "cpp-14-aarch64-linux-gnu", "gfortran-14-aarch64-linux-gnu",
-        "gcc-14-base", "gcc-14-cross-base", "gcc-14-aarch64-linux-gnu-base",
-        "clang-19", "clang-tools-19", "clang-tidy-19", "clang-format-19",
-        "lld-19", "libomp-19-dev", "libc++-19-dev", "libc++1-19",
-    ),
-}
-# Runtime/-base names build.py's denylist governs; soname-stable in both
-# suites (libstdc++6 since gcc 3.4). Verified live 2026-09-04.
-DEBIAN_RUNTIME_PROBES = (
-    "libgcc-s1", "libstdc++6", "libgomp1", "libatomic1", "libgfortran5",
-    "libobjc4", "libgccjit0", "libgnat-14", "libgcc-s1-arm64-cross",
-    "libstdc++6-arm64-cross", "libomp5-18", "libclang1-18", "libclang-cpp18",
-    "libunwind-18",
+# The kinds of name that a complete scrape of each suite has. They name no
+# series, because Debian sid removes one every few months.
+_DEBIAN_KINDS = (
+    *(rf"{tool}-\d+" for tool in (
+        "gcc", r"g\+\+", "cpp", "gfortran", "gccgo", "gdc", "gm2", "gccrs",
+        "gnat", "gobjc", r"gobjc\+\+", "clang", "clang-tools", "clang-tidy",
+        "clang-format", "lld", "libgnat", "libclang1")),
+    *(rf"{lib}-\d+-dev" for lib in (
+        "libgcc", r"libstdc\+\+", "libgccjit", "libomp", r"libc\+\+")),
+    *(rf"{lib}\d+" for lib in (
+        "libgcc-s", r"libstdc\+\+", "libgomp", "libatomic", "libgfortran",
+        "libobjc", "libgccjit", "libclang-cpp")),
+    r"libc\+\+1(?:-\d+)?", r"libomp5(?:-\d+)?",
+    r"libgcc-\d+-dev-arm64-cross", r"libstdc\+\+-\d+-dev-arm64-cross",
+    r"cpp-\d+-aarch64-linux-gnu", r"gfortran-\d+-aarch64-linux-gnu",
+    r"gcc-\d+-base", r"gcc-\d+-cross-base", r"gcc-\d+-aarch64-linux-gnu-base",
+    r"libgcc-s\d+-arm64-cross", r"libstdc\+\+\d+-arm64-cross",
 )
+
+
+def degraded(inventory: dict) -> list[str]:
+    """What a complete scrape of one suite has and this one lacks."""
+    names = set().union(*inventory.values())
+    return ([f"empty section {s}" for s, d in sorted(inventory.items()) if not d]
+            + [f"no name matches {kind}" for kind in _DEBIAN_KINDS
+               if not any(re.fullmatch(kind, n) for n in names)])
 
 
 def debian_inventory(text: str) -> dict:
@@ -1077,6 +1069,45 @@ def summary(catalog: dict, listing: dict[str, dict]) -> list[str]:
     return lines
 
 
+# ---------------------------------------------------------- refresh
+
+def merge_inventory(old: dict, new: dict) -> dict:
+    """A package that Debian removed is still installed on machines, so its
+    name stays recorded and the bundles keep their Conflicts on it."""
+    return {suite: {section: old.get(suite, {}).get(section, {}) | names
+                    for section, names in sections.items()}
+            for suite, sections in new.items()}
+
+
+def binnmus(old: dict, new: dict, manifest: dict) -> dict[str, str]:
+    """name -> +bN version of each bundle whose P/C/R the refresh changes at a
+    version that machines can hold already (see build.refuse_republish)."""
+    kept = old.get("binnmu", {})
+    before, _ = build.bundle_plans(old, manifest, isolate=True)
+    after, _ = build.bundle_plans({**new, "binnmu": kept}, manifest, isolate=True)
+    out = {}
+    for name, plan in after.items():
+        version, was = plan.get("version"), before.get(name, {})
+        if version and version == was.get("version") and plan["pcr"] != was["pcr"]:
+            base, _, n = version.partition("+b")
+            out[name] = f"{base}+b{int(n or 0) + 1}"
+        elif name in kept and version in (None, kept[name]):
+            out[name] = kept[name]
+    return out
+
+
+def refresh(old: dict, new: dict, manifest: dict) -> dict:
+    """new, with the binNMUs that the step from old needs."""
+    dropped = ({e["name"] for e in old["packaged"]}
+               - {e["name"] for e in new["packaged"]})
+    if dropped:
+        raise SystemExit(
+            f"GUARD: the bucket no longer has {sorted(dropped)}, and a refresh "
+            "would remove these packages. Remove them from catalog.json by hand "
+            "if that is right")
+    return {**new, "binnmu": binnmus(old, new, manifest)}
+
+
 # ---------------------------------------------------------- commands
 
 def cmd_generate() -> int:
@@ -1089,15 +1120,14 @@ def cmd_generate() -> int:
     debian = {suite: debian_inventory(lzma.decompress(fetch(DEBIAN_INDEX.format(suite))).decode())
               for suite in DEBIAN_SUITES}
     for suite, inv in debian.items():
-        empty = sorted(s for s, d in inv.items() if not d)
-        merged = set().union(*(set(d) for d in inv.values()))
-        probes = list(DEBIAN_SERIES_PROBES[suite]) + list(DEBIAN_RUNTIME_PROBES)
-        missing = [p for p in probes if p not in merged]
-        if empty or missing:
-            print(f"GUARD: debian {suite} inventory degraded: empty sections "
-                  f"{empty}, missing probes {missing}", file=sys.stderr)
+        if problems := degraded(inv):
+            print(f"GUARD: debian {suite} inventory degraded: {problems}",
+                  file=sys.stderr)
             return 1
-    catalog = build_catalog(listing, yaml_ref, served, nightlies, debian)
+    old = json.loads(CATALOG.read_text())
+    new = build_catalog(listing, yaml_ref, served, nightlies,
+                        merge_inventory(old["debian"], debian))
+    catalog = refresh(old, new, json.loads(build.MANIFEST.read_text()))
     CATALOG.write_text(json.dumps(catalog, indent=2, sort_keys=True) + "\n")
     for line in summary(catalog, listing):
         print(line)
@@ -1171,7 +1201,7 @@ def cmd_outdated() -> int:
         print(p)
     print(f"outdated: {len(problems)} series, catalog {age} days older than the bucket")
     if problems and age > OUTDATED_DAYS:
-        print("run `python3 catalog.py generate` and commit catalog.json")
+        print("bulk-sync refreshes the catalog each day; its log says why that fails")
         return 2
     return 0
 
@@ -1256,6 +1286,68 @@ def cmd_selftest() -> int:
         rc = 1
     else:
         print("selftest: debian inventory routes the fixture into the right buckets")
+
+    def expect(label: str, got, want) -> None:
+        nonlocal rc
+        print(f"selftest{'' if got == want else ' FAIL'}: {label}"
+              + ("" if got == want else f": got {got}, want {want}"))
+        rc |= got != want
+
+    # One control per kind: a scrape that lost it is refused by its name.
+    sid = catalog["debian"]["sid"]
+    expect("the recorded sid inventory is complete", degraded(sid), [])
+    silent = [kind for kind in _DEBIAN_KINDS if f"no name matches {kind}"
+              not in degraded({s: {n: v for n, v in d.items()
+                                   if not re.fullmatch(kind, n)}
+                               for s, d in sid.items()})]
+    expect(f"each of the {len(_DEBIAN_KINDS)} kinds is missed when it is gone",
+           silent, [])
+    expect("an empty section is refused",
+           "empty section compilers" in degraded({**sid, "compilers": {}}), True)
+
+    def mini(names: dict, version: str = "17.0.1", pins: dict | None = None) -> dict:
+        return {"packaged": [{
+                    "name": "clang-17", "family": "clang", "series": "17",
+                    "regime": "debian", "triplet": "x86_64-linux-gnu",
+                    "version": version, "asset": f"{version}.tar.xz",
+                    "smoke": "L2", "served": True}],
+                "trunk_families": {}, "debian": {"sid": {"compilers": names}},
+                "binnmu": pins or {}}
+
+    rows = {f"{v}.tar.xz": {
+                "asset": f"{v}.tar.xz", "sha256": "0" * 64, "size": 1,
+                "analysis": {"bin": ["clang"], "clang_version": v, "needed": [],
+                             "has_binutils": True, "root": {"strip": 1}}}
+            for v in ("17.0.1", "17.0.2")}
+    manifest = {"meta": {"repo": "r", "release": "rel"}, "rows": rows}
+    one, two = {"clang-tidy-17": "1:17-1"}, {"clang-tools-17": "1:17-2"}
+    base = "17~ce17.0.1-1"
+    for label, old, new, want in (
+            ("same P/C/R: no binNMU", mini(one), mini(one), {}),
+            ("other P/C/R at the version: +b1", mini(one), mini(one | two),
+             {"clang-17": f"{base}+b1"}),
+            ("a second change: +b2", mini(one, pins={"clang-17": f"{base}+b1"}),
+             mini(one | two), {"clang-17": f"{base}+b2"}),
+            ("no change: the entry stays",
+             mini(one, pins={"clang-17": f"{base}+b1"}), mini(one),
+             {"clang-17": f"{base}+b1"}),
+            ("a new version drops the entry",
+             mini(one, pins={"clang-17": f"{base}+b1"}), mini(two, "17.0.2"), {}),
+            ("a bundle without a mirrored payload keeps the entry",
+             mini(one, pins={"clang-17": f"{base}+b1"}), mini(two, "17.0.3"),
+             {"clang-17": f"{base}+b1"})):
+        with contextlib.redirect_stderr(io.StringIO()):
+            got = refresh(old, new, manifest)["binnmu"]
+        expect(f"binNMU, {label}", got, want)
+    expect("a name that Debian removed stays recorded",
+           merge_inventory({"sid": {"compilers": one | {"clang-tools-17": "1:17-1"}}},
+                           {"sid": {"compilers": two}}),
+           {"sid": {"compilers": one | two}})
+    try:
+        refresh(mini(one), {**mini(one), "packaged": []}, manifest)
+        expect("a refresh that drops a package is refused", "accepted", "refused")
+    except SystemExit as e:
+        expect("a refresh that drops a package is refused", "clang-17" in str(e), True)
     return rc
 
 

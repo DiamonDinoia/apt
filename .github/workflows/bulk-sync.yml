@@ -7,8 +7,9 @@ name: bulk-sync
 # --max 40 at ~200 MB avg is 8-10 GB of transfer (well under an hour), and
 # the 6 h job cap stays untouchable even so. Progression is the caller's
 # job: re-dispatch, or let the 03:17 UTC cron tick one chunk per day ahead
-# of the 04:17 nightly. Once every catalog payload is mirrored, sync does
-# housekeeping only and the cron degenerates to a no-op.
+# of the 04:17 nightly. Each run first refreshes catalog.json, so a new point
+# release is mirrored within a day; with nothing pending, sync does
+# housekeeping only.
 #
 # mirror.py sync never pulls a never-mirrored payload on its own, by design
 # (stables: explicit pull only; trunk families: first pull only when
@@ -54,7 +55,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120 # estimate is well under an hour; a hang must not hold the shared lock for 6 h
     steps:
+      # The branch as it is now, not as it was at the trigger: a run waits in
+      # the queue behind the other workflow, which commits the manifest too.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      # A failed refresh keeps the committed catalog, which stays correct: it
+      # only misses new releases. validate-compilers goes red when the catalog
+      # is outdated for 30 days, so a refresh that always fails is noticed.
+      - name: Refresh the catalog
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! { python3 catalog.py generate && python3 catalog.py selftest; }; then
+            git checkout catalog.json
+            echo "::warning::the catalog refresh failed; the committed catalog.json stays in use"
+          fi
 
       # mirror.py is stdlib-only python (>= 3.11; runners ship newer) plus
       # the preinstalled, GH_TOKEN-authenticated gh CLI; xz payloads stream
@@ -96,17 +113,17 @@ jobs:
       # and rebase/retry idiom as nightly's "Commit mirror manifest" step,
       # parameterized onto this branch via the detached-safe HEAD:<branch>
       # form. GITHUB_TOKEN pushes do not cascade-trigger push workflows.
-      - name: Commit mirror manifest
+      - name: Commit catalog and mirror manifest
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add mirror-manifest.json
+          git add catalog.json mirror-manifest.json
           if git diff --cached --quiet; then
-            echo "mirror-manifest.json unchanged; nothing to commit"
+            echo "catalog.json and mirror-manifest.json unchanged; nothing to commit"
             exit 0
           fi
-          git commit -m "chore: mirror manifest after bulk-sync chunk"
+          git commit -m "chore: catalog and mirror manifest after bulk-sync"
           pushed=false
           for i in 1 2 3; do
             if git pull --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}"; then
@@ -132,27 +149,14 @@ jobs:
             *) echo "drift: mirror.py check exited $rc; needs a human" >&2; exit 1 ;;
           esac
 
-  notify-failure:
+  notify:
     needs: [sync]
     # A branch run reports to whoever dispatched it; only main opens issues.
-    if: (failure() || cancelled()) && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: always() && github.ref == 'refs/heads/main'
     permissions:
+      actions: write
+      contents: read
       issues: write
-    steps:
-      - name: Open an issue or comment on the open one
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          OWNER: ${{ github.repository_owner }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          EVENT: ${{ github.event_name }}
-          RESULT: ${{ needs.sync.result }}
-        run: |
-          issue=$(gh issue list --label bulk-sync-failure --state open --json number -q '.[0].number')
-          if [ -n "$issue" ]; then
-            gh issue comment "$issue" --body "@$OWNER Workflow run $RESULT (event: $EVENT): $RUN_URL"
-          else
-            gh label create bulk-sync-failure --color B60205 --force
-            gh issue create --title "bulk-sync failed" --label bulk-sync-failure --assignee "$OWNER" --body "@$OWNER Workflow run $RESULT (event: $EVENT): $RUN_URL"
-          fi
+    uses: ./.github/workflows/notify.yml
+    with:
+      results: ${{ join(needs.*.result) }}

@@ -3,9 +3,9 @@ name: selftest
 # The offline selftests of build.py and mirror.py on every push, so a branch
 # proves them before it merges. Before this, build.py --selftest ran only in
 # the nightly on main (test_repo.sh check 11) and mirror.py selftest only in
-# the dispatch-only validate-failure-modes. The RESULT: lines of the notify
-# jobs, the upload order of the Publish step and the failure-mode controls that
-# need no container are checked here too.
+# the dispatch-only validate-failure-modes. The Publish step and the last step of
+# the nightly run here against test data, and so do the failure-mode controls that
+# need no container.
 on:
   push:
   workflow_dispatch:
@@ -38,8 +38,12 @@ jobs:
         run: python3 build.py --selftest
       - name: mirror.py selftest
         run: python3 mirror.py selftest
-      - name: notify RESULT lines
-        run: ./tests/result_lines.sh
+      - name: catalog.py selftest
+        run: python3 catalog.py selftest
+      - name: notify.py selftest
+        run: python3 notify.py selftest
+      - name: Held packages
+        run: ./tests/held_packages.sh
       - name: Publish upload order
         run: ./tests/publish_order.sh
       - name: offline failure-mode controls

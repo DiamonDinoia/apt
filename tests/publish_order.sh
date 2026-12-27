@@ -24,11 +24,7 @@ chmod +x "$tmp/bin/gh"
 want=$(printf 'upload %s\n' a_2_amd64.deb z_1_all.deb $index; echo "delete a_1_amd64.deb")
 
 check() { # workflow file
-    awk '/^      - name: /{ on = 0 }
-         on && sub(/^          /, "")
-         /^      - name: Publish$/{ step = 1 }
-         step && /^        run: \|$/{ on = 1; step = 0 }' "$1" > "$tmp/step.sh"
-    [ -s "$tmp/step.sh" ] || { echo "no Publish step in $1"; return 1; }
+    "$(dirname "$0")/workflow_step.sh" "$1" Publish > "$tmp/step.sh" || return 1
     : > "$tmp/log"
     (cd "$tmp" && PATH=$tmp/bin:$PATH LOG=$tmp/log RELEASE_TAG=repo bash step.sh) \
         > "$tmp/step.log" 2>&1 || { cat "$tmp/step.log"; return 1; }

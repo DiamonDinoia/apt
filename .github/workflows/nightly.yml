@@ -24,7 +24,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # The branch as it is now, not as it was at the trigger: a run waits in
+      # the queue behind the other workflow, which commits the manifest too.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: Install packaging tools
         run: |
@@ -117,6 +121,8 @@ jobs:
       # A package that fails (75) goes back to its published .deb, and the last
       # step of this job names it. The other packages still go live.
       - name: Install each package alone in a clean Debian sid container
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           rc=0
           ./test_install.sh || rc=$?
@@ -124,11 +130,18 @@ jobs:
           xargs python3 build.py --hold < install-failed.txt
           ./test_repo.sh
 
-      # Debian's testing migration: the gcc-17 nightly goes live only after
-      # its compile battery and ldd sweep pass against out/. A red gate stops
-      # the publish, so the last published repository stays as it is.
-      - name: Gate the gcc-17 nightly before it goes live
-        run: ./test_gcc17.sh --local
+      # Debian's testing migration: a new gcc nightly goes live only after its
+      # compile battery and ldd sweep pass against out/. A nightly that fails
+      # (75) goes back to its published .deb, as above.
+      - name: Gate the gcc nightly before it goes live
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          rc=0
+          ./test_gcc17.sh --local || rc=$?
+          [ $rc -eq 75 ] || exit $rc
+          xargs python3 build.py --hold < install-failed.txt
+          ./test_repo.sh
 
       - name: Drop payloads for versions no longer referenced
         run: mkdir -p dl && find dl -type f -mtime +30 -delete
@@ -183,39 +196,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./test_gcc17.sh
 
-      # build.py exits 75 when a package failed but kept its last published
-      # .deb. The kept packages are fine to serve, so the run goes red here,
-      # with their names, and the notify-failure job opens the issue.
+      # failed-packages.txt names each package that failed in a step above. What
+      # the index serves for it is fine, so the run goes red only here.
+      # A nightly compiler gets 7 days first: trunk often repairs itself, and
+      # then nothing has to change in this repository.
       - name: Fail on packages that kept their published version
         run: |
           set -euo pipefail
-          if [ -s failed-packages.txt ]; then
-            echo "failed packages (kept their last published .deb):"
-            cat failed-packages.txt
-            exit 1
-          fi
+          [ -s failed-packages.txt ] || exit 0
+          awk -v limit="$(date -u -d '7 days ago' +%Y%m%d)" '
+            NR == FNR { held[$1]; next }
+            $1 == "Package:" { name = $2 }
+            $1 == "Version:" && name in held { kept[name] = $2 }
+            END {
+              for (name in held) {
+                recent = match(kept[name], /~trunk[0-9]+/) &&
+                         substr(kept[name], RSTART + 6, 8) >= limit
+                printf "%s%s failed, %s\n", recent ? "::warning::" : "FAIL  ", name,
+                  kept[name] ? "the index keeps " kept[name] : "it was never published"
+                red = red || !recent
+              }
+              exit red
+            }' failed-packages.txt out/Packages
 
-  notify-failure:
+  notify:
     needs: [build]
     # A branch run reports to whoever dispatched it; only main opens issues.
-    if: (failure() || cancelled()) && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: always() && github.ref == 'refs/heads/main'
     permissions:
+      actions: write
+      contents: read
       issues: write
-    steps:
-      - name: Open an issue or comment on the open one
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          OWNER: ${{ github.repository_owner }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          EVENT: ${{ github.event_name }}
-          RESULT: ${{ needs.build.result }}
-        run: |
-          issue=$(gh issue list --label nightly-failure --state open --json number -q '.[0].number')
-          if [ -n "$issue" ]; then
-            gh issue comment "$issue" --body "@$OWNER Workflow run $RESULT (event: $EVENT): $RUN_URL"
-          else
-            gh label create nightly-failure --color B60205 --force
-            gh issue create --title "Nightly apt build failed" --label nightly-failure --assignee "$OWNER" --body "@$OWNER Workflow run $RESULT (event: $EVENT): $RUN_URL"
-          fi
+    uses: ./.github/workflows/notify.yml
+    with:
+      results: ${{ join(needs.*.result) }}

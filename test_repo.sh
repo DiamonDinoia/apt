@@ -303,31 +303,24 @@ else
 fi
 
 # Check 6: doc/maintaining.md names every linked tool and the exclusion rules
-# of the gcc-17 payload (the `gcc-17` launcher plus one link per linked tool;
-# every other bin/ name excluded in exactly one documented class), so the spec
-# a reader copies from has to be the partition the bundle installs. The prose
-# states rules, not counts: trunk snapshots move the counts, and the class set
-# is pinned to the frozen tests/gcc17-partition.json fixture instead. Docs
-# drift silently; a diff does not. A table the regex fails to find reads as
-# empty and reports every name as missing, so a broken parse cannot pass as
-# agreement. A failed gcc-17 plan carries no links to compare, so the check
-# steps aside; the keep is reported by the failure step after Publish.
-if [ "$(python3 -c "import json
-print(json.load(open('$spec'))['bundles'].get('gcc-17', {}).get('state', 'emit'))")" = failed ]; then
-  echo "ok    gcc-17's plan failed; the doc partition has no spec side to compare"
-elif python3 - "$spec" doc/maintaining.md tests/gcc17-partition.json <<'DOC'; then
+# of the frozen gcc-17 payload tests/gcc17-partition.json: the `gcc-17` launcher
+# plus one link per linked tool; every other bin/ name excluded in exactly one
+# documented class. The selftest (check 11) binds the link rules to the same
+# fixture. The live nightly is not read, because a tool that trunk adds or drops
+# must not stop the publish. A table the regex fails to find reads as empty and
+# reports every name as missing, so a broken parse cannot pass as agreement.
+doccheck_partition() {  # $1 = a doc file
+python3 - "$1" tests/gcc17-partition.json <<'DOC'
 import json, re, sys
-spec = json.load(open(sys.argv[1]))
-bundle = spec["bundles"]["gcc-17"]
-want = set(bundle["links"]) | {"gcc-17"}
-readme = open(sys.argv[2]).read()
-fix = json.load(open(sys.argv[3]))
+readme = open(sys.argv[1]).read()
+fix = json.load(open(sys.argv[2]))
+want = {f"{n}-17" for n in set(fix["bin"]) - set(fix["exclusions"])}
 table = re.search(r"\n    gcc-17 .*?\n\n", readme, re.S)
 listed = set(re.findall(r"\b[a-z+0-9-]+-17\b", table.group(0))) if table else set()
 for name in sorted(listed - want):
-    print(f"      doc/maintaining.md lists {name}, which the spec does not link")
+    print(f"      doc/maintaining.md lists {name}, which the fixture does not link")
 for name in sorted(want - listed):
-    print(f"      the spec links {name}, which doc/maintaining.md does not list")
+    print(f"      the fixture links {name}, which doc/maintaining.md does not list")
 ok = listed == want
 # The doc's exclusion prose is the oracle for the class rules: every class in
 # the frozen fixture keeps its distinguishing phrase, so a prose rewrite that
@@ -345,9 +338,17 @@ if prose != classes:
     ok = False
 sys.exit(not ok)
 DOC
-  echo "ok    doc/maintaining.md names exactly the spec's linked tools, and its exclusion prose matches the frozen fixture classes"
+}
+if doccheck_partition doc/maintaining.md; then
+  echo "ok    doc/maintaining.md names exactly the fixture's linked tools and exclusion classes"
 else
-  echo "FAIL  the docs and the spec disagree on the gcc-17 partition"; fail=1
+  echo "FAIL  the docs and tests/gcc17-partition.json disagree on the gcc-17 partition"; fail=1
+fi
+sed 's/^    gccrs-17 /    /' doc/maintaining.md > "$work/readme-mut"
+if doccheck_partition "$work/readme-mut" >/dev/null; then
+  echo "FAIL  positive control: docs without gccrs-17 passed the partition check"; fail=1
+else
+  echo "ok    positive control: docs without gccrs-17 are refused"
 fi
 
 # Check 7: the README's install command must not name a version. It named

@@ -92,8 +92,8 @@ Bundle internals (settled; do not relitigate):
   Links     the payload's bin/ universe (FILE + hardlink + symlink members,
             from the manifest analysis) partitions into Debian-spelled links
             and excluded-with-reason names; see LINK RULES below. The tables
-            are data, one home each; a bin/ name no rule covers fails the
-            build, so extensions are deliberate, never regex-luck.
+            are data, one home each; a bin/ name no rule covers gets no link,
+            the class "unclassified" and a WARN on stderr.
   Depends   NEEDED soname union mapped through SONAME_PACKAGES; libc6-dev
             always (a compiler without libc headers compiles nothing);
             libxml2 added when the payload ships gcobol (libgcobol objects
@@ -114,6 +114,7 @@ Bundle internals (settled; do not relitigate):
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import hashlib
 import io
@@ -1105,6 +1106,9 @@ EXCLUSION_REASONS = {
         "shell front end that finds its driver through $0's directory, so a "
         "/usr/bin/<tool>-NN symlink retargets that lookup at /usr/bin and the "
         "script exits 127; the real driver (gcobol-NN) stays linked",
+    "unclassified":
+        "no rule names this tool, so a new nightly brought it; link it in "
+        "GCC_TOOLS or CLANG_TOOLS, or give it a class",
 }
 
 _TOOL_DUP_RE = re.compile(
@@ -1115,7 +1119,7 @@ _TOOL_DUP_RE = re.compile(
 
 def classify_bin(name: str, *, kind: str, triplets: list[str]) -> str | None:
     """The exclusion class of a payload bin/ name, or None when the name is a
-    linkable tool (the caller's tool table owns it) / unknown (fatal).
+    linkable tool (the caller's tool table owns it) / unknown.
 
     Cross and nodebian payloads spell every tool triplet-prefixed, so the
     prefix is stripped first and the base classified; native payloads use the
@@ -1190,10 +1194,10 @@ def classify_bin(name: str, *, kind: str, triplets: list[str]) -> str | None:
                 "run-clang-tidy", "git-clang-format",
                 "find-all-symbols", "modularize", "pp-trace")):
             return "other-debian-split"
-        return None                      # unknown clang name: caller fails
+        return None                      # unknown clang name
     if base in PAYLOAD_INTERNAL or base.startswith("nb"):
         return "payload-internal"
-    return None                          # unknown gcc name: caller fails
+    return None                          # unknown gcc name
 
 
 # P/C/R shapes, per regime. Sets are computed by filtering the Debian
@@ -1344,7 +1348,8 @@ def plan_links(name: str, *, kind: str, family_kind: str, series: str,
 
     Returns links, launcher, link_exclusions, links_absent. Every bin/ name
     lands in links, launcher (both recorded as consumed) or an exclusion
-    class; an unknown name fails the build naming itself.
+    class. A name no rule knows is "unclassified": the compiler works without
+    that link, so a new tool in a nightly does not stop the package.
     """
     universe = bin_universe(analysis)
     triplets = analysis.get("gcc_targets", [])
@@ -1392,9 +1397,10 @@ def plan_links(name: str, *, kind: str, family_kind: str, series: str,
     for n in sorted(universe - consumed):
         cls = classify_bin(n, kind=classifier_kind, triplets=triplets)
         if cls is None:
-            raise SystemExit(
-                f"{name}: payload bin/ name {n!r} has no link and no exclusion "
-                "class — extend the rule tables deliberately (build.py)")
+            cls = "unclassified"
+            # stderr: --dump-spec prints JSON on stdout.
+            print(f"WARN {name}: no rule names the payload tool {n!r}; it gets "
+                  "no link", file=sys.stderr)
         exclusions[n] = {"class": cls, "reason": EXCLUSION_REASONS[cls]}
     return {"links": links, "launcher": launcher,
             "link_exclusions": exclusions, "links_absent": absent}
@@ -1436,13 +1442,13 @@ BINNMU = {
 }
 
 
-def binnmu(name: str, version: str) -> str:
-    pinned = BINNMU.get(name)
+def binnmu(name: str, version: str, pins: dict[str, str] = BINNMU) -> str:
+    pinned = pins.get(name)
     if pinned is None:
         return version
     if pinned.rpartition("+b")[0] != version:
         # stderr: --dump-spec prints JSON on stdout.
-        print(f"WARN {name}: BINNMU names {pinned}, but the version is now "
+        print(f"WARN {name}: the binNMU names {pinned}, but the version is now "
               f"{version}; drop the entry", file=sys.stderr)
         return version
     return pinned
@@ -1490,6 +1496,8 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
     so the nightly can keep that bundle's published .deb and every test reads
     the failure from the dump. The default still raises, which is what the
     selftest relies on."""
+    # catalog.py records a binNMU when a refresh changes a published bundle.
+    binnmus = BINNMU | catalog.get("binnmu", {})
     rows = manifest["rows"]
     inventory = inventory_names(catalog)
     plans: dict[str, dict] = {}
@@ -1586,7 +1594,8 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
             version = binnmu(e["name"],
                              f"{e['series']}~ce{upstream}-{BUNDLE_REVISION}"
                              if e["series"][0].isdigit()
-                             else f"{upstream}~ce{e['series']}-{BUNDLE_REVISION}")
+                             else f"{upstream}~ce{e['series']}-{BUNDLE_REVISION}",
+                             binnmus)
             plans[e["name"]] = plan(
                 e["name"], family=e["family"], series=e["series"],
                 regime=e["regime"], triplet=e["triplet"], version=version,
@@ -1629,7 +1638,8 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
                 plans[name] = plan(
                     name, family=fam, series=str(row["major"]),
                     regime=rec["regime"], triplet=triplet,
-                    version=binnmu(name, f"{row['major']}~trunk{row['date']}"),
+                    version=binnmu(name, f"{row['major']}~trunk{row['date']}",
+                                   binnmus),
                     upstream=upstream, analysis=analysis, asset=row["asset"],
                     sha=row["sha256"], size=row["size"], smoke=rec["smoke"])
             except (Exception, SystemExit) as err:
@@ -1870,14 +1880,19 @@ def selftest() -> int:
            and lp["link_exclusions"]["x86_64-linux-gnu-gcobc"]["class"]
            == "triplet-alias",
            str(lp["link_exclusions"]))
-    try:
-        plans_for("mips64-linux-gnuabi64", "gcc-0-mips", "cross", "gcc",
+    for args in (("mips64-linux-gnuabi64", "gcc-0-mips", "cross", "gcc",
                   ["mips64-unknown-linux-gnu"],
                   ["mips64-unknown-linux-gnu-gcc",
-                   "mips64-unknown-linux-gnu-wat"], "9.9.9")
-        expect("unknown bin name aborts naming it", False, "no exception")
-    except SystemExit as e:
-        expect("unknown bin name aborts naming it", "-wat" in str(e), str(e))
+                   "mips64-unknown-linux-gnu-wat"]),
+                 (None, "clang-0", "native", "clang", [], ["clang", "wat"])):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            lp = plans_for(*args)
+        wat = args[-1][-1]
+        expect(f"{args[1]}: an unknown tool gets a class, a WARN and no link",
+               lp["link_exclusions"][wat]["class"] == "unclassified"
+               and f"bin/{wat}" not in lp["links"].values()
+               and repr(wat) in err.getvalue(), err.getvalue().strip())
 
     # --- name-vs-probe guard predicate
     expect("clang point vs major-only probe is no drift (LLVM 16 layout)",
@@ -1908,6 +1923,13 @@ def selftest() -> int:
     expect("bundle-level: 17.0.1 vs probe 17 emits 17~ce17.0.1-1",
            plans["clang-17"]["state"] == "emit"
            and plans["clang-17"]["version"] == "17~ce17.0.1-1")
+    for pin, want in (("17~ce17.0.1-1+b2", "17~ce17.0.1-1+b2"),
+                      ("17~ce17.0.0-1+b1", "17~ce17.0.1-1")):
+        with contextlib.redirect_stderr(io.StringIO()):
+            plans, _ = bundle_plans({**mini_c, "binnmu": {"clang-17": pin}},
+                                    mini_m("17"))
+        expect(f"the binNMU {pin} of the catalog gives {want}",
+               plans["clang-17"]["version"] == want, plans["clang-17"]["version"])
     try:
         bundle_plans(mini_c, mini_m("18"))
         expect("bundle-level: probe 18 against record 17.0.1 fatals", False,
@@ -2048,7 +2070,7 @@ def selftest() -> int:
     # --- pending gate: payloads without an analyzed manifest row are skipped
     # and counted, never silently emitted. Dropping one row must move exactly
     # its payload into the count. The count itself is above zero for some days
-    # after a catalog refresh; `test_compilers.sh --sweep` demands zero.
+    # after a catalog refresh; `test_compilers.sh --sweep` limits it.
     victim = plans["gcc-16"]["payload"]["asset"]
     rowless = {**manifest,
                "rows": {k: v for k, v in manifest["rows"].items()
@@ -2404,6 +2426,24 @@ def index() -> None:
         run(["gpg", "--armor", "--export", key], stdout=f)
 
 
+def published_debs(name: str) -> list[tuple[str, dict]]:
+    """(version, asset) of each published .deb of one package."""
+    # Passthrough and repo packages publish Architecture: all.
+    rx = re.compile(rf"{re.escape(name)}_([^_]+)_(?:{ARCH}|all)\.deb")
+    return [(m[1], a) for a in published_assets()
+            if (m := rx.fullmatch(a["name"]))]
+
+
+def keep_or_drop(name: str) -> None:
+    """Keep the published .deb of a failed package. A new package has none to
+    lose, so the others go live without it. An empty or failed listing does
+    not show that a package is new, so keep_published raises then."""
+    if published_assets() and not published_debs(name):
+        print(f"  {name} was never published; the others go live without it")
+    else:
+        keep_published(name)
+
+
 def keep_published(name: str) -> Path:
     """Put the newest published .deb of a failed package back into OUT.
 
@@ -2412,21 +2452,18 @@ def keep_published(name: str) -> Path:
     download. Raises when nothing was ever published or the download failed:
     the caller must abort then, because an empty slot is not a safe stand-in
     for a package that once existed."""
-    # Passthrough and repo packages publish Architecture: all.
-    rx = re.compile(rf"{re.escape(name)}_([^_]+)_(?:{ARCH}|all)\.deb")
     try:
-        assets = [a for a in published_assets() if rx.fullmatch(a["name"])]
-        if not assets:
+        debs = published_debs(name)
+        if not debs:
             raise SystemExit(f"{name}: no published "
                              f"{name}_<version>_<{ARCH}|all>.deb on the repo "
                              f"release to keep")
-        newest = assets[0]
-        for a in assets[1:]:
+        version, newest = debs[0]
+        for v, a in debs[1:]:
             # The asset name spells `~` as `.`, so compare as dpkg does over
             # the same spelling on both sides.
-            if dpkg_lt(rx.fullmatch(newest["name"])[1],
-                       rx.fullmatch(a["name"])[1]):
-                newest = a
+            if dpkg_lt(version, v):
+                version, newest = v, a
         download_published(newest, OUT / newest["name"])
     except urllib.error.HTTPError as e:
         raise SystemExit(f"{name}: published-deb lookup returned {e.code}") \
@@ -2458,7 +2495,7 @@ def main() -> int:
         for name in args.hold:
             for deb in OUT.glob(f"{name}_*.deb"):
                 deb.unlink()
-            keep_published(name)
+            keep_or_drop(name)
         index()
         with (ROOT / "failed-packages.txt").open("a") as f:
             f.writelines(f"{name}\n" for name in args.hold)
@@ -2487,11 +2524,11 @@ def main() -> int:
     failed: list[str] = []
 
     def fail(name: str, err: BaseException) -> None:
-        # keep_published raises when no published copy exists: re-raise the
-        # build's own failure then, so a package is never silently dropped.
+        # keep_or_drop raises when a published .deb could get lost: re-raise
+        # the build's own failure then, because Publish would delete it.
         print(f"FAIL {name}: {err}")
         try:
-            keep_published(name)
+            keep_or_drop(name)
         except (Exception, SystemExit) as keep_err:
             print(f"  no published copy kept: {keep_err}")
             raise err from None
@@ -2527,8 +2564,7 @@ def main() -> int:
     for name in sorted(plans):
         if plans[name]["state"].startswith("pending") \
                 and (not args.only or name in args.only) \
-                and any(a["name"].startswith(f"{name}_")
-                        for a in published_assets()):
+                and published_debs(name):
             keep_published(name)
 
     for name in sorted(emittable):

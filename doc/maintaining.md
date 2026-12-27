@@ -9,7 +9,8 @@
 2. The runner commits the rewritten `mirror-manifest.json` back to main.
 3. `python3 build.py` builds `out/`: the debs, `Packages`, `Release`, and with
    `GPG_KEY_ID` set also `InRelease`, `Release.gpg` and `KEY.gpg`.
-4. `./test_repo.sh`, then `./test_install.sh`.
+4. `./test_repo.sh`, then `./test_install.sh`, then `./test_gcc17.sh --local`
+   for the gcc nightly.
 5. The publish step uploads the changed debs to the `repo` release, then the
    index, and then deletes the assets that are no longer in the index.
 6. `./test_gcc17.sh` runs the published-path battery.
@@ -17,8 +18,8 @@
 The validate workflows run the container suites out of band:
 `validate-compilers.yml` (`test_compilers.sh`, sharded matrix),
 `validate-failure-modes.yml` (`test_failure_modes.sh`),
-`validate-precedence.yml` (`test_precedence.sh`). `bulk-sync.yml` backfills the
-mirror and commits the manifest in chunks.
+`validate-precedence.yml` (`test_precedence.sh`). `bulk-sync.yml` refreshes the
+catalog, mirrors new payloads in chunks and commits both files.
 
 ## Machine files
 
@@ -129,11 +130,14 @@ each protect their own newest). A family whose keys cannot be listed is
 skipped for pruning; assets that never finished uploading are corrupt
 leftovers and are still removed.
 
-Only a person refreshes `catalog.json`. The weekly `validate-compilers` run fails
-when the catalog is over 30 days old and a packaged series has a newer release.
-Then run `python3 catalog.py generate`, read the diff and commit it. `bulk-sync`
-mirrors 40 payloads per day, and each series keeps its published .deb until its
-new payload is mirrored.
+`bulk-sync` runs `python3 catalog.py generate` each day, mirrors up to 40 payloads
+and commits `catalog.json` with the manifest. A refresh that fails its selftest is
+dropped with a warning, and the committed catalog stays. Each series keeps its
+published .deb until its new payload is mirrored. Names that Debian removes stay
+in the recorded inventory. When the refresh changes the relations of a published
+bundle, `catalog.json` gives that bundle a `+bN` version under `binnmu`. The weekly
+`validate-compilers` run fails when the catalog is over 30 days old and a packaged
+series has a newer release: the `bulk-sync` log then has the reason.
 
 Bundle names use Debian's spelling where Debian has one. Versions are
 `<series>~ce<upstream>-R` for stables and `<major>~trunk<date>` for nightlies,
@@ -169,7 +173,9 @@ script that finds `gcobol` through `$0`, so a `/usr/bin/gcobc-17` symlink
 retargets that lookup at a binary that exists nowhere. `go` and `gofmt` are
 excluded because they are built against the payload's own `libgo` with no
 loader path. `build.py --selftest` re-derives this partition from the frozen
-fixture `tests/gcc17-partition.json` and refuses any other accounting.
+fixture `tests/gcc17-partition.json` and refuses any other accounting. A tool
+that no rule knows gets the class `unclassified`: the build prints `WARN`, the
+bundle ships, and the tool gets no link until a rule names it.
 
 ## Known-broken installs
 
@@ -206,14 +212,22 @@ A series-wide glob over an unversioned-analog cross family aborts apt with
 
 A package that fails its rebuild keeps its last published .deb in the index,
 and the run still goes red. The nightly names each such package in
-`failed-packages.txt`, and the failure job opens the issue. The bootstrap and
-the `diamondinoia-repo-*` packages do the same when a vendor key changes or its
-server is down. So does a package that fails `test_install.sh`:
-`build.py --hold` puts its published .deb back, and the other packages go live.
-A failed check of the repository itself still stops the publish. So does a failed
-package that has no published .deb.
+`failed-packages.txt`. The bootstrap and the `diamondinoia-repo-*` packages do the
+same when a vendor key changes or its server is down. So does a package that fails
+`test_install.sh`: `build.py --hold` puts its published .deb back, and the other
+packages go live. A failed package that was never published is left out, and the
+others go live. A failed check of the repository itself still stops the publish.
 
-A package whose content changes at a published version needs a `BINNMU` entry in
+A gcc nightly that fails `test_gcc17.sh --local` is held in the same way. A held
+nightly compiler is only a warning while its published version is at most 7 days
+old, because a later nightly usually repairs it. Then the run goes red.
+
+Each scheduled workflow ends with `notify.yml`. A failed scheduled run is started
+once more. If that run fails too, `notify.py` opens one issue per workflow with the
+failed step and its `FAIL` lines. The same cause adds nothing to an open issue, a
+new cause adds a comment, and a green run closes the issue.
+
+A wrapper whose content changes at a published version needs a `BINNMU` entry in
 `build.py`. The build prints `WARN` for an entry whose base version is gone. Drop
 that entry.
 
@@ -247,5 +261,6 @@ that entry.
   recorded into `exceptions.json`. `--offline` runs the controls that need no
   container, and `selftest.yml` does that on every push.
 - `test_gcc17.sh` runs after publishing: released bootstrap install, upgrade
-  of a stale pinned install, `gcc-17` from the published index, and the
-  payload's compile battery.
+  of a stale pinned install, the newest gcc nightly from the published index,
+  and the payload's compile battery. With `--local` it tests `out/` before the
+  publish, and exit 75 means that only the nightly itself is bad.

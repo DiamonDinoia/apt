@@ -1010,8 +1010,18 @@ print("ok    failing wrapper keeps its newest published .deb, run exits 75")
 print("ok    a 404 passthrough keeps its published _all.deb")
 print("ok    a rotated vendor key keeps the published repo package")
 
-# Arm 2: nothing was ever published for the failing package, so the run must
-# abort on the original resolve failure (never exit 75) and write no report.
+# Arm 2: a failing package that was never published has nothing to lose, so the
+# others go live without it and the report names it.
+state["listing"] = {"assets": PUBLISHED}
+rc = build.main()
+assert rc == 75, f"exit code {rc}, want 75"
+assert not list(out.glob("ctl-broken_*")), "a package that was never published is in out/"
+assert (out / "ctl-good_9.9.9_amd64.deb").is_file(), "good deb missing"
+names = (build.ROOT / "failed-packages.txt").read_text().splitlines()
+assert "ctl-broken" in names, names
+print("ok    a failing package that was never published does not stop the others")
+# An empty listing does not show that the package is new, so the run must abort
+# on the original resolve failure (never exit 75) and write no report.
 state["listing"] = {"assets": []}
 try:
     build.main()
@@ -1020,9 +1030,9 @@ except SystemExit as e:
     assert code != 0 and code != 75, f"exit code {code}"
     assert "no asset matches" in str(e), f"aborted on {e}, not the original failure"
 else:
-    raise AssertionError("run with no published copy did not abort")
+    raise AssertionError("run with an empty listing did not abort")
 assert not (build.ROOT / "failed-packages.txt").exists(), "stale report survived"
-print("ok    no published copy: the run aborts on the original failure")
+print("ok    an empty listing: the run aborts on the original failure")
 
 # Arm 3: a transient network error while the recovery path downloads the
 # published listing must retry and still reach exit 75, not abort the run.
@@ -1073,16 +1083,23 @@ assert not any(line.endswith(" Release")
 names = (build.ROOT / "failed-packages.txt").read_text().splitlines()
 assert names[-1] == "ctl-good" and "ctl-broken" in names, names
 print("ok    --hold puts the published .deb of a failed install back and reports it")
-# Without a published copy it must stop: Publish deletes what out/ does not hold.
+# The same two cases as in arm 2.
 sys.argv = ["build", "--hold", "ctl-lost"]
+assert build.main() == 0
+names = (build.ROOT / "failed-packages.txt").read_text().splitlines()
+assert names[-1] == "ctl-lost", names
+print("ok    --hold drops a package that was never published")
+listing, state["listing"] = state["listing"], {"assets": []}
+build._PUBLISHED = None
 try:
     rc = build.main()
 except SystemExit as e:
     assert "ctl-lost: no published" in str(e), e
 else:
-    raise AssertionError(f"--hold without a published copy returned {rc}")
+    raise AssertionError(f"--hold with an empty listing returned {rc}")
+state["listing"] = listing
 sys.argv = ["build"]
-print("ok    --hold stops when there is no published .deb to put back")
+print("ok    --hold stops on an empty listing")
 
 # Arm 5: a refreshed catalog names a release that the mirror does not hold yet.
 # A published series keeps its .deb and is no failure; a new one just waits.
