@@ -553,6 +553,7 @@
       "etag": "\"e6fa4611cf0caaff473bd7c06408b440-21\"",
       "key": "opt/arm-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "745352e7031275a7bb6d6d5c1d5d0572344ddc6fbf94330c94897cf1dddf2b34",
       "size": 173167180
     },
@@ -794,6 +795,7 @@
       "etag": "\"c71d575e4285408ff2b68a47bd411c68-23\"",
       "key": "opt/arm-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "b0c32110f6827b3c9cac1b128b1165034b0131a1e15f2992b4984ddfba9f579a",
       "size": 185605288
     },
@@ -1040,6 +1042,7 @@
       "etag": "\"1dee8f20f75b0952aed1863e64cf7349-25\"",
       "key": "opt/arm-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "2efd10a2557eb49e85415a1eded008c9a0c9fbeba9cef08816497cccddddee2f",
       "size": 203022348
     },
@@ -3806,6 +3809,7 @@
       "etag": "\"935ac0d159f5cfa00f0e73f05f30b6a0-8\"",
       "key": "opt/arm-unknown-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "b207647440a1ec4219e15c3b247c3eb5926df0daf0a5d4485439e120dd709aee",
       "size": 61428236
     },
@@ -3989,6 +3993,7 @@
       "etag": "\"9d604b42b114a494d939311bfdde4de8-8\"",
       "key": "opt/arm-unknown-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "ad5f3646e79112bb5f71ce2917fd8735f3e4c3eaeb004bc460e4699b4b5472b3",
       "size": 66195756
     },
@@ -4200,6 +4205,7 @@
       "etag": "\"73eeb1e78f8ca6be34bef79f9870dfe5-9\"",
       "key": "opt/arm-unknown-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "e962382b63e2a517b1fb7a8e5d244789507b7b7b555ca38cc6b58d3a1f1a6aae",
       "size": 68853560
     },
@@ -4798,6 +4804,7 @@
       "etag": "\"ea856a7d9608029b82bbfd2454291d3c-22\"",
       "key": "opt/arm64-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "228e39b62078b6ce779a69ac5b6531de04523eaa912fbfdaba58c9a579e8cc9c",
       "size": 183661920
     },
@@ -5067,6 +5074,7 @@
       "etag": "\"fe41bb5da88e5e5ab61694b2697c4d70-26\"",
       "key": "opt/arm64-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "516cda467cc094cf767b03b43b047dcbebe2e2a9455c199e67d859082fe37efd",
       "size": 212217024
     },
@@ -5341,6 +5349,7 @@
       "etag": "\"aeaadc1c46a8e48c2ee8a82484790f31-27\"",
       "key": "opt/arm64-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "a0a158a02595413527c1092a845930eb0d7a10d7e4ae7f7c8d986850eb3d2e66",
       "size": 219755916
     },
@@ -8048,6 +8057,7 @@
       "etag": "\"2965f63eff20dcedc54247490dd5d735-7\"",
       "key": "opt/avr-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "37d0ff3d1c69817d920e391a22ed057ec90e2802e4dbdd4563e4814594bc6d48",
       "size": 53812252
     },
@@ -8287,6 +8297,7 @@
       "etag": "\"8df0f5157aeba5b46005c0a026d81f0b-8\"",
       "key": "opt/avr-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "30a09ca61945e9d9a7d569c1f00713037297c02b32310eeb47ff7a1112f274e0",
       "size": 61049768
     },
@@ -8527,6 +8538,7 @@
       "etag": "\"65037e3745534716b4e4b8b71bad4217-8\"",
       "key": "opt/avr-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "899d1c2000cd2001837ef91db5f53b8bf050cb1db7983b062fef5e989644a1a5",
       "size": 61718920
     },
@@ -9445,6 +9457,7 @@
       "etag": "\"086969559e14228692783336cd48afb3-5\"",
       "key": "opt/bpf-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "1aa91a10cbbec04817e4758f4b80efa5db2108c79ba815f8488f846eedf793e8",
       "size": 39797856
     },
@@ -9858,6 +9871,7 @@
       "etag": "\"abaffaffeb57770ee5c466af41824d56-6\"",
       "key": "opt/bpf-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "16bcabe3e3e3e7cdcfc01b7064f06b49276df4a41df39e067467db2b85d34c6d",
       "size": 44414788
     },
@@ -10271,6 +10285,7 @@
       "etag": "\"511cda58ad21c788c77bf5aef0ea672c-6\"",
       "key": "opt/bpf-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "73c3e236bc4bb6b0efeca6253c3786c28352d35d9ed837bc47c41694f28369f9",
       "size": 46209664
     },
@@ -14095,6 +14110,7 @@
       "etag": "\"ac2d0020dc31c9579c61b48f28bab4ad-9\"",
       "key": "opt/c6x-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "570a7b1b8892e91e9e71a520c16f629455dfef11ef042e6aec8fc266023d461f",
       "size": 68013100
     },
@@ -14332,6 +14348,7 @@
       "etag": "\"35ad208accd9a4e884227772ccfb92aa-9\"",
       "key": "opt/c6x-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "14470e1c6dc0efa8c742718c04928d279a5763f5d02f5001657958a790f1fbc1",
       "size": 72284836
     },
@@ -14570,6 +14587,7 @@
       "etag": "\"d44fa8bdbb88163d7a45d3995f46ec5d-10\"",
       "key": "opt/c6x-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "846c305becb82184692f8491e0098a9ec19b583ff0bf7a0de33802be22dd6cf8",
       "size": 77612916
     },
@@ -15068,6 +15086,7 @@
       "etag": "\"b1cbfa6a7807e5c048e7c6eef851db60-41\"",
       "key": "opt/clang-11.0.1.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "856ec2ef2c8574bbb11e5ec6a8908a180e30c297fbe7cdc4e3123a5617795112",
       "size": 643388632
     },
@@ -15893,6 +15912,7 @@
       "etag": "\"e1bf006c6f80d3a6072379d4c71bd6bf-109\"",
       "key": "opt/clang-14.0.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "514560149455396ccf114a265f734c834d21e879c142559146da894a02e74fad",
       "size": 909035528
     },
@@ -16329,6 +16349,7 @@
       "etag": "\"d1569e7027f3a2a1f95c2d757d57dad8-117\"",
       "key": "opt/clang-15.0.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "bb76f290eb0bd30c7de396c98b1e0e06b19eb9c99b24f9a23f353ba2555310cd",
       "size": 979601468
     },
@@ -16774,6 +16795,7 @@
       "etag": "\"7c99841bca254840f37a3922420ae047-131\"",
       "key": "opt/clang-16.0.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "9d57447812d324741ab5bc7fd80baa9ca562c44781c56e9ae8678dddf61fccc7",
       "size": 1095650388
     },
@@ -17223,6 +17245,7 @@
       "etag": "\"cca65c5d2bf9d0868ab13d8925e0092b-131\"",
       "key": "opt/clang-17.0.1.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "525e6c87ec520b28ea56e8bc7042f23fb049402007b01ac005aaf7ec6fba83a0",
       "size": 1096325288
     },
@@ -17671,6 +17694,7 @@
       "etag": "\"e827cbe54d5af591cba27d32f63f0321-139\"",
       "key": "opt/clang-18.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "c54aaa030e49c77129883d4881f03ead998504447644336e7ea1e7f34595180b",
       "size": 1160797536
     },
@@ -18117,6 +18141,7 @@
       "etag": "\"eeb819dbe5114d4c29a05436df45a8f5-149\"",
       "key": "opt/clang-19.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "7754260819725d5039d35f7b1b022f18d5ef8e6208c53cf364d94396bf1b9206",
       "size": 1246141680
     },
@@ -18560,6 +18585,7 @@
       "etag": "\"9386676a4794aec89b9ff6bc5d916a58-154\"",
       "key": "opt/clang-20.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "6738b0c315fc9c122f9c64106c17d9b2c65d7b591c4e7319776b4b4c47452920",
       "size": 1290457052
     },
@@ -19014,6 +19040,7 @@
       "etag": "\"7f02f7988e3a8de1254382be8e979a21-154\"",
       "key": "opt/clang-21.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "d186ef7c1f6fb88030beaabea2121e2e4536a7714443357d28d4e4f50c6b813a",
       "size": 1285575600
     },
@@ -19485,6 +19512,7 @@
       "etag": "\"124b029d2d46a35077138b77c76142af-161\"",
       "key": "opt/clang-22.1.6.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "421ee344e7aad7feb5ca5bc5bd81cff952c0da569e9081451a08f1fc341b4260",
       "size": 1349367360
     },
@@ -19971,6 +19999,7 @@
       "etag": "\"ca3044543ecd483d340b86a2589b9e22-158\"",
       "key": "opt/clang-23.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "6b081e9729cd19268638157cdee9c2843b8d437e03b5af5c24d12d8a9315073f",
       "size": 1318804480
     },
@@ -31676,6 +31705,7 @@
       "etag": "\"6ec35ba6be45d75d5699b20e5b65cfdc-19\"",
       "key": "opt/hppa-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "0ba9e4e7a696aab8663cd095f80e8976d63b3afe3a518801bcae06f48a7837ed",
       "size": 157680504
     },
@@ -31941,6 +31971,7 @@
       "etag": "\"c0799e80749f7155fd64c7600123e23d-21\"",
       "key": "opt/hppa-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "41e8c3997be8cefa2cafff49e5c42cd3cf5a5c86e72ee2fd4ae7830fbc23143e",
       "size": 171268080
     },
@@ -32212,6 +32243,7 @@
       "etag": "\"a6dc2b956179d776eb700cf6c3c48519-23\"",
       "key": "opt/hppa-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "4ba4d5b1300475881402e300c270819b156afb8729cb75278638da3ecb48f7e4",
       "size": 190015008
     },
@@ -32816,6 +32848,7 @@
       "etag": "\"c04506bf083919e10c4b5f181ae7fe25-23\"",
       "key": "opt/loongarch64-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "c364d2829555a447a8013771a3f8e8aeddb86e1e8ce15ea8c771f6113b00e30b",
       "size": 185012680
     },
@@ -33081,6 +33114,7 @@
       "etag": "\"ac55471b092d9174defd86ec9e23e39a-24\"",
       "key": "opt/loongarch64-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "2cc3c8f5cfbb99d08c12369f9d2a61455f64f426fa984940aa9d71191ddc9007",
       "size": 198591724
     },
@@ -33352,6 +33386,7 @@
       "etag": "\"f85587328fe63447bf53cc27320d5cc4-26\"",
       "key": "opt/loongarch64-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "7d298d125e8ec55b4aa02eef2b0675f4754255f16e3f09f0f53d647bd3424a2a",
       "size": 217193728
     },
@@ -33697,6 +33732,7 @@
       "etag": "\"cb6ff2d3ac72a4b766f94255d6b06fec-4\"",
       "key": "opt/m68k-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "fe1ed4fb576fd072d5e0db0c472508c8661190432dcced9e9e1c40c9bdd50dcb",
       "size": 28368340
     },
@@ -33932,6 +33968,7 @@
       "etag": "\"708ad3f4e3588f7a346cc0c65233a461-4\"",
       "key": "opt/m68k-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "672345458c3458906ffba24d422a6346947eaa956702275ab86f2d77f98431bb",
       "size": 31763272
     },
@@ -34168,6 +34205,7 @@
       "etag": "\"61668b6ba14f5b961106b025793698a7-4\"",
       "key": "opt/m68k-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "8ee0b67d93bf48ec5e9ea7f1db3e56827d96065df1c0dc5775614ee6c63d4f35",
       "size": 33089324
     },
@@ -34778,6 +34816,7 @@
       "etag": "\"0e87add918f3b388d48a077bf5d3f388-26\"",
       "key": "opt/mips-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "c947717ad798c0ea1e9e50899379325870060b77cadacfd97c5f59d559dc5279",
       "size": 212401872
     },
@@ -35022,6 +35061,7 @@
       "etag": "\"aabd238d27bd7d4c8cc7f5789640d0fa-27\"",
       "key": "opt/mips-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "b92793e5af52e18d1d622157e59ee144c6d17a177e37644e949b902a5e60aab4",
       "size": 225811428
     },
@@ -35272,6 +35312,7 @@
       "etag": "\"f56f45f536916d9a85f269c93b123c10-30\"",
       "key": "opt/mips-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "27fa1dde1864fe837b47eea049248f8bdf8958f129a5807e73075e651645adbf",
       "size": 247264912
     },
@@ -36204,6 +36245,7 @@
       "etag": "\"1590ecca8eaac4c5a2d4c2b878e29cdc-25\"",
       "key": "opt/mips64-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "e1984ac816bfc8d790c59bbcc065e5b391e377f35d2d2b1ca72e3375e6be33cb",
       "size": 202872340
     },
@@ -36417,6 +36459,7 @@
       "etag": "\"60b6f73445a2ddaf59b806ee0946e7bd-27\"",
       "key": "opt/mips64-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "7c4f3d9736735a4cc903c1846599b37cdfbe6961771120a784ef8dbd64dadcb9",
       "size": 220164100
     },
@@ -36663,6 +36706,7 @@
       "etag": "\"234c81eb27b25339e6beb7c23eb1befd-29\"",
       "key": "opt/mips64-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "0f72a8f7155d5bfcd1be6359229891007a9a31c72664864f057e29a46d9aec45",
       "size": 237565792
     },
@@ -37488,6 +37532,7 @@
       "etag": "\"cc94cc85ea45cac096606cde88098b9a-28\"",
       "key": "opt/mips64el-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "6e40c0bbe29321c80e12417899c7013c70e8fa51bc73b1c19c8c93fa486bee68",
       "size": 227737192
     },
@@ -37738,6 +37783,7 @@
       "etag": "\"33119d41e3c023edb78a3ba01c6829e0-29\"",
       "key": "opt/mips64el-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "da27fe0ad4748b0829a40d7e80e22e8efc3f3484ec28925fad9220f0187a9e11",
       "size": 240116408
     },
@@ -37994,6 +38040,7 @@
       "etag": "\"b86eeb8aeb399eb68ef4365aa41a1ea9-31\"",
       "key": "opt/mips64el-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "7987f009ab9f5a644185be0dc8e96200c49ec0dbabddb302cb8869c8e9ee4f1f",
       "size": 255352500
     },
@@ -38783,6 +38830,7 @@
       "etag": "\"0d6ac3f84e6c3df89232bf195085ac88-38\"",
       "key": "opt/mipsel-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "aaae6582545b57d32fb4e773975a5703eab3f65ad6c62a8196e32e1de854c692",
       "size": 317417164
     },
@@ -39007,6 +39055,7 @@
       "etag": "\"0173fd9f7148fc7737402b7fe40021c2-40\"",
       "key": "opt/mipsel-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "5ea51d0a0f33e3bc295ab6ddfaa7ae55038b87b2e49e20355e19e97fcce103d4",
       "size": 334380472
     },
@@ -39264,6 +39313,7 @@
       "etag": "\"440651b5a017b8684161baead715916e-43\"",
       "key": "opt/mipsel-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "6759ca8b31d194387bfea959b02156b2e016de1483344458e32f713d38ca4835",
       "size": 356433112
     },
@@ -40072,6 +40122,7 @@
       "etag": "\"f4839106000ccb0b726ba1f3739a590b-6\"",
       "key": "opt/msp430-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "2cdb92fc767f57c9538e81907f6632d85cf5b111d17877efaac10d0c9dc2460a",
       "size": 42714568
     },
@@ -40299,6 +40350,7 @@
       "etag": "\"bf94526e409233a18dd34b26325e0ffb-6\"",
       "key": "opt/msp430-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "b014334b29b42f864d0e382ef536fd2d9052f10f4901c192fa97818bd62791a4",
       "size": 46708868
     },
@@ -40527,6 +40579,7 @@
       "etag": "\"a852583884a20e30ff59c25d100c7c97-6\"",
       "key": "opt/msp430-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "44909cef249397667969de0a676c487e649e3100dc42f7f1edc9d59834ce7187",
       "size": 47697432
     },
@@ -41234,6 +41287,7 @@
       "etag": "\"4fa225990fefd41a03c730ecfe2bab16-25\"",
       "key": "opt/powerpc-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "85e5f49a45ff14c1c410120b313e92dc6f71ba3bc9341a98b02f0726b453a45b",
       "size": 208537580
     },
@@ -41507,6 +41561,7 @@
       "etag": "\"1714559c3bf751500fb43db838a22362-27\"",
       "key": "opt/powerpc-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "5ca6ff5f9160a8fc575a3a9ef77b94b5ab9f76ab183869a7d070911ac74dd737",
       "size": 224437624
     },
@@ -41786,6 +41841,7 @@
       "etag": "\"c0367d1167bbd002129e20ca20c34d86-30\"",
       "key": "opt/powerpc-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "b34caa6b5c36c921514e6546caf57938ce59fec0187ca12d7f9f2641b4ac8a63",
       "size": 243536080
     },
@@ -42546,6 +42602,7 @@
       "etag": "\"11e1233b31b43df0ce973999cb602d76-26\"",
       "key": "opt/powerpc64-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "2168147f8e3f9363e409091279046a0c6c00ac5313a9c24be481d28b70eda314",
       "size": 211881460
     },
@@ -42792,6 +42849,7 @@
       "etag": "\"ea5a498cc8ca1debe9f096286327863a-28\"",
       "key": "opt/powerpc64-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "36b4762141100416530512eb55488946e6ba89632e0b34547cdcf76bcf3096b2",
       "size": 228078404
     },
@@ -43044,6 +43102,7 @@
       "etag": "\"415aef51e1ca4b81c283eefcaa6558e9-30\"",
       "key": "opt/powerpc64-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "366115360e3f42fa65516f8a85b24165d61d41e827c996e56a9f16569adebde1",
       "size": 247454016
     },
@@ -45861,6 +45920,7 @@
       "etag": "\"a46ea5c384b748a8d7fa55402b97e144-26\"",
       "key": "opt/powerpc64le-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "9bcbc3cbbc1dbf8a6c10e923496c985204e4c6e2fe85870e74726260e1cccec4",
       "size": 216782540
     },
@@ -46107,6 +46167,7 @@
       "etag": "\"4ade13de7f790389f9b4c979dd13a43b-28\"",
       "key": "opt/powerpc64le-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "7fde4c737d932079d163f169fcd36bcdb54ea92b53b94d7c32821237382e8e2a",
       "size": 231399884
     },
@@ -46359,6 +46420,7 @@
       "etag": "\"8ed665b96b2089e439a4aff2e35cba69-30\"",
       "key": "opt/powerpc64le-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "8f5f707620af057e9907bdf1627cd619dc0b6ea463c3ba709f2720d6d85473aa",
       "size": 251345300
     },
@@ -49157,6 +49219,7 @@
       "etag": "\"904cafc9428455889209618b3f95f0e4-21\"",
       "key": "opt/riscv32-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "b95b1eccb60ad1d6a857f5a638564147facc30fb96645276c3bd49a8daa78965",
       "size": 171769064
     },
@@ -49402,6 +49465,7 @@
       "etag": "\"59df819f082bf7da5dc649b5687ec995-24\"",
       "key": "opt/riscv32-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "64e835255f04d1552c76507bb06182b8e5b95c6a27ef09555aa60ccba3610162",
       "size": 196808880
     },
@@ -49653,6 +49717,7 @@
       "etag": "\"5818f985133c93905dddc7dd97c4807a-27\"",
       "key": "opt/riscv32-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "dd7be76e951b66ae4ae8cdd8d601e1129a84cc889089367932a9ce56310c4215",
       "size": 221281800
     },
@@ -52366,6 +52431,7 @@
       "etag": "\"80393d3fcbfe650afaa6914720de7e62-32\"",
       "key": "opt/riscv64-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "9db749d32231b646669afe929e9bbef2ebd44e6f8d0c365a5f75d343b71587ac",
       "size": 261307816
     },
@@ -52661,6 +52727,7 @@
       "etag": "\"192e08260cd3c592312b16ef5ef9c467-37\"",
       "key": "opt/riscv64-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "b342b8ec50172e78351fd1e8b63e4fd5adf43de704801fb710d342ab82f77d55",
       "size": 309023160
     },
@@ -52934,6 +53001,7 @@
       "etag": "\"50646d9d15a68c0dab3fb9e9c16e6be3-40\"",
       "key": "opt/riscv64-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "a92c51d63f5dc4a108c7a1ef52774717fad457f9ed15151e5b1a03620803b240",
       "size": 328063868
     },
@@ -55494,6 +55562,7 @@
       "etag": "\"8f33de78c4bcbbcbf7231e6e8b5d8a96-26\"",
       "key": "opt/s390x-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "06ebfc741a99b18654b474edd08517bcd79739361be2954b91005ea06180cc7c",
       "size": 216611944
     },
@@ -55738,6 +55807,7 @@
       "etag": "\"749efb967b98cd3f76fc77080007094c-28\"",
       "key": "opt/s390x-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "248ebb244d22d4ad9bdf8e304ed5bbbaf66bb97608da90fe68ffe21202f49ac9",
       "size": 231535460
     },
@@ -55988,6 +56058,7 @@
       "etag": "\"e385531b8fa3f79e6bc52f75bfa3be86-31\"",
       "key": "opt/s390x-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "09dc3152086a5d287e04855bd673e2370307a53f5c071b382ccaffe88d7c01b8",
       "size": 251783784
     },
@@ -56446,6 +56517,7 @@
       "etag": "\"cc06c6cbac9486442151c34528db08a1-18\"",
       "key": "opt/sh-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "35f6a83f58752039e3827e62a3218c35332e7a066fd78707207e42c102982c6f",
       "size": 148749808
     },
@@ -56682,6 +56754,7 @@
       "etag": "\"78fc1774d5e606d7e72598d1b329733b-20\"",
       "key": "opt/sh-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "cf00fdd84c9c60b247d4d18e72c681d465357b28e6c441bd187ce95c5c0471ce",
       "size": 163839272
     },
@@ -56892,6 +56965,7 @@
       "etag": "\"aa1daf35601dc0f17d04424762f7a35f-22\"",
       "key": "opt/sh-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "e96bfa559c43279f00f38978f7889d556207993accef8fe6ed1f96a1a777105d",
       "size": 178799940
     },
@@ -57607,6 +57681,7 @@
       "etag": "\"f1a48f13fbf6611efb6292b11a975b84-21\"",
       "key": "opt/sparc-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "9535674d7c1cbac5051750c9aa2db43b5db81ebb7553c5ba24bd32fab89a135d",
       "size": 171470200
     },
@@ -57874,6 +57949,7 @@
       "etag": "\"96f1c7ea3171c788966142bc7e19a1b7-22\"",
       "key": "opt/sparc-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "a5952d85f735312e0ad850194a3913bf13644b97d33ed9456838258eb743e0e8",
       "size": 182421260
     },
@@ -58147,6 +58223,7 @@
       "etag": "\"09670fd4750691473c166e58466b9dd9-24\"",
       "key": "opt/sparc-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "b60d28a7bfa196de3066fb49a7588d5bf90da49b4e8c27867b43c0cedbb201db",
       "size": 199773604
     },
@@ -58675,6 +58752,7 @@
       "etag": "\"d35ca9c3e2d738076099abb6a945bb46-14\"",
       "key": "opt/sparc-leon-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "653efb1d480172b3b6fbb49ba29e86aecdd392f149468be4e726b40d305bf6e7",
       "size": 113557556
     },
@@ -58904,6 +58982,7 @@
       "etag": "\"0a1244976e5e178eebfd2cf923104aaa-12\"",
       "key": "opt/sparc-leon-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "2b0f27b75ae4b06607eb7936448aa0d52d2cc88ca803c119336e6b964828f832",
       "size": 94710432
     },
@@ -59129,6 +59208,7 @@
       "etag": "\"0a848b4d6c3f46d68c7b486629c165f2-14\"",
       "key": "opt/sparc-leon-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "9292ca5047ac3373fc765efb7befb1319dd726085fa90a94bad26c891d42a7b6",
       "size": 111252180
     },
@@ -59602,6 +59682,7 @@
       "etag": "\"7bb88c32110f32b1ffa368aec528ee51-29\"",
       "key": "opt/sparc64-gcc-14.3.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "e7049c168dd09e5e4883d45d8d92a35d5e4ef3a872d403845559c5071c932a1c",
       "size": 237247420
     },
@@ -59842,6 +59923,7 @@
       "etag": "\"57c53a47516de1b6d2e75e778b2afff3-30\"",
       "key": "opt/sparc64-gcc-15.2.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "a92ecb9100099c049b055ad08c9b02cb12f2d0761e7bd0773bf1ca42af56c2c6",
       "size": 250156504
     },
@@ -60088,6 +60170,7 @@
       "etag": "\"e8a7636283e4e95c8e47b3e464143c3d-36\"",
       "key": "opt/sparc64-gcc-16.1.0.tar.xz",
       "kind": "stable",
+      "replaced": "20261228",
       "sha256": "871561c8e300c87286fe183c2ff1323a2b668a2f2d32b14475ba3af862e3af66",
       "size": 297331876
     },
