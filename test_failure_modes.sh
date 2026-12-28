@@ -853,7 +853,7 @@ ctl_exceptions() {
 # unexpected URL aborts the control.
 ctl_keep_published() {
   echo "==> control 7: keep-published isolation"
-  ROOT="$root" python3 - <<'PYEOF'
+  ROOT="$root" TMPDIR="$tmp" python3 - <<'PYEOF'
 import io
 import json
 import os
