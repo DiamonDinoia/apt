@@ -143,6 +143,18 @@ jobs:
           xargs python3 build.py --hold < install-failed.txt
           ./test_repo.sh
 
+      # The same for each compiler with a version that is not published yet: the
+      # weekly validate-compilers run is too late for a new point release.
+      - name: Gate the new compilers before they go live
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          rc=0
+          ./test_compilers.sh --new || rc=$?
+          [ $rc -eq 75 ] || exit $rc
+          xargs python3 build.py --hold < install-failed.txt
+          ./test_repo.sh
+
       - name: Drop payloads for versions no longer referenced
         run: mkdir -p dl && find dl -type f -mtime +30 -delete
 

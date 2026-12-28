@@ -40,10 +40,14 @@ jobs:
         run: python3 mirror.py selftest
       - name: catalog.py selftest
         run: python3 catalog.py selftest
+      - name: compilers_verdict.py selftest
+        run: python3 compilers_verdict.py --selftest
       - name: notify.py selftest
         run: python3 notify.py selftest
       - name: Held packages
         run: ./tests/held_packages.sh
+      - name: Gate for new compilers
+        run: ./tests/new_compilers.sh
       - name: Publish upload order
         run: ./tests/publish_order.sh
       - name: offline failure-mode controls

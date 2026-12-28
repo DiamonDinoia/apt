@@ -125,23 +125,28 @@
 #                 Concurrency 4; containers --rm; everything scratch under
 #                 one mktemp dir.
 #
-# Usage: ./test_compilers.sh [--shard i/N] [--sweep] [--remeasure] [--baseline sid|trixie]
+# Usage: ./test_compilers.sh [--shard i/N] [--sweep] [--remeasure] [--baseline sid|trixie] [--new]
 #   --sweep      the CI full gate: fail when more payloads are pending than
 #                one bulk-sync run mirrors.
 #   --remeasure  re-run the clang <=3.x cutoff trial and rewrite its row.
 #   --baseline   one baseline only (default: both); the CI matrix is
 #                baseline x shard, one cell per job. The install-UX legs are
 #                a sid-container class and run in every cell regardless.
+#   --new        the gate before publish: test out/ as it is, and only the
+#                compilers whose version is not published yet, without the
+#                install-UX legs. Exit 75: install-failed.txt names the bad
+#                ones, or each new one when the suite itself failed.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")" && pwd)
-shard_i=1; shard_n=1; sweep=0; remeasure=0; bases="sid trixie"
+shard_i=1; shard_n=1; sweep=0; remeasure=0; new=0; bases="sid trixie"
 while [ $# -gt 0 ]; do
   case "$1" in
     --shard)   shard_i=${2%/*}; shard_n=${2#*/}; shift 2 ;;
     --shard=*) s=${1#--shard=}; shard_i=${s%/*}; shard_n=${s#*/}; shift ;;
     --sweep)     sweep=1; shift ;;
     --remeasure) remeasure=1; shift ;;
+    --new)       new=1; shift ;;
     --baseline)  bases=$2; shift 2 ;;
     --baseline=*) bases=${1#--baseline=}; shift ;;
     *) echo "FAIL  unknown argument: $1" >&2; exit 1 ;;
@@ -157,11 +162,18 @@ tmp=$(mktemp -d)
 # but the /out evidence is what diagnoses it.
 cleanup() {
   local rc=$?
+  # Only --new has this file. It names each new compiler until the verdict, so a
+  # fault of the suite holds these back and not the other packages.
+  if [ $rc -ne 0 ] && [ -s "$tmp/failed" ]; then
+    cp "$tmp/failed" "$root/install-failed.txt"
+    rc=75
+  fi
   if [ $rc -ne 0 ]; then
     echo "==> run failed; evidence kept at $tmp" >&2
   else
     rm -rf "$tmp"
   fi
+  exit $rc
 }
 trap cleanup EXIT
 : > "$tmp/stamps"
@@ -180,13 +192,18 @@ done
 export GITHUB_TOKEN="${GITHUB_TOKEN:-$(command -v gh >/dev/null && gh auth token 2>/dev/null)}"
 
 mkdir -p "$tmp"/cfg "$tmp"/jobs "$tmp"/ux
+[ $new = 0 ] ||
+  curl -fsSL --retry 8 https://github.com/DiamonDinoia/apt/releases/download/repo/Packages \
+    > "$tmp/published" || {
+      echo "::warning::cannot read the published index; each compiler counts as new"
+      : > "$tmp/published"; }
 
 # ------------------------------------------------------------ selection
 #
 # Resolve the shard to a concrete bundle list and render per-bundle JSON the
 # render step turns into plain-text container config (no baseline image has
 # python; containers eat KEY=value files and TSVs only).
-python3 - "$root" "$tmp" "$shard_i" "$shard_n" "$sweep" "$remeasure" <<'PYSLICE'
+python3 - "$root" "$tmp" "$shard_i" "$shard_n" "$sweep" "$remeasure" "$new" <<'PYSLICE'
 import json
 import os
 import re
@@ -195,7 +212,7 @@ import sys
 
 root, tmp = sys.argv[1], sys.argv[2]
 shard_i, shard_n = int(sys.argv[3]), int(sys.argv[4])
-sweep, remeasure = sys.argv[5] == "1", sys.argv[6] == "1"
+sweep, remeasure, new = (a == "1" for a in sys.argv[5:8])
 
 
 def die(msg):
@@ -210,15 +227,17 @@ spec = json.loads(subprocess.run([sys.executable, f"{root}/build.py",
                                   "--dump-spec"], capture_output=True,
                                  text=True, check=True).stdout)
 # A state "failed" plan is a loud FAIL row, never a silent skip: the unknown
-# bin name must not pass this gate unnoticed.
+# bin name must not pass this gate unnoticed. Before publish, the build has
+# already kept the published .deb of such a bundle and reported it.
 failed = [b.get("error", n) for n, b in sorted(spec["bundles"].items())
           if b.get("state") == "failed"]
 for err in failed:
     print(f"FAIL  bundle plan failed: {err}")
-if failed:
+if failed and not new:
     sys.exit(1)
 sys.path.insert(0, root)
 import build
+from compilers_verdict import versions
 
 # The shard space: every catalog compiler entry name, sorted once. Unique by
 # construction — assert it, the assignment arithmetic depends on it.
@@ -250,7 +269,15 @@ print(f"==> floor: {len(emit)} bundles emitted; {pending_total} catalog "
 if sweep and pending_total > 40:
     die(f"--sweep: {pending_total} catalog payloads are pending-mirror, more "
         "than one bulk-sync run mirrors; see the log of that workflow")
-if not selected:
+if new:
+    built = versions(open(f"{root}/out/Packages").read())
+    text = open(f"{tmp}/published").read()
+    published = versions(text) if text else {}
+    selected = [n for n in emit if built.get(n) != published.get(n)]
+    print(f"==> not published yet: {' '.join(sorted(selected)) or 'none'}")
+    with open(f"{tmp}/failed", "w") as f:
+        f.writelines(f"{n}\n" for n in sorted(selected))
+elif not selected:
     die(f"shard {shard_i}/{shard_n} resolved ZERO packages (of {len(slot)} "
         "catalog entries) — a shard is not allowed to prove nothing")
 
@@ -363,9 +390,10 @@ else:
           "UX legs are vacuous (glob legs still run)")
 PYSLICE
 stamp slice
+[ $new = 0 ] || [ -s "$tmp/shard.tsv" ] || exit 0
 
 repo=$root/out
-if [[ -z ${GPG_KEY_ID:-} ]]; then
+if [[ -z ${GPG_KEY_ID:-} && $new = 0 ]]; then
   echo "==> GPG_KEY_ID unset, building with a throwaway key"
   gnupg=$tmp/gnupg; mkdir -p "$gnupg"; chmod 700 "$gnupg"
   export GNUPGHOME=$gnupg
@@ -381,6 +409,7 @@ fi
 # Digest log: without it, a payload-identical run flipping red/green across
 # nights cannot be told apart from a base-image move.
 for base in $bases; do
+  [ $new = 0 ] || "$engine" pull -q "debian:$base" > /dev/null
   d=$("$engine" image inspect --format '{{index .RepoDigests 0}}' "debian:$base") || {
     echo "FAIL  no debian:$base image for $engine"; exit 1; }
   echo "==> image debian:$base = $d"
@@ -443,7 +472,7 @@ stamp collector_selftest
 # most emit members (deterministically), hand its name list and glob to the
 # install-UX container; the abort assertion there runs against the SAME debs
 # the production repo serves.
-python3 - "$root" "$tmp" <<'PYFIX'
+[ $new = 1 ] || python3 - "$root" "$tmp" <<'PYFIX'
 import json
 import subprocess
 import sys
@@ -1068,11 +1097,12 @@ job() { # $1 bundle $2 baseline
   # the verdict step marks the job DEAD, so it can never pass silently.
   render_job "$b" "$base" || return 0
   echo "==> job $b/$base"
+  # A compiler that hangs leaves no rc marker, so it is DEAD as well.
   "$engine" run --rm -i \
     -v "$repo:/repo:ro" \
     -v "$d/cfg:/cfg:ro" -v "$d/out:/out" \
     -v "$root/ldd_sweep.sh:/ldd-sweep:ro" \
-    "debian:$base" bash -o pipefail -s < "$tmp/job.sh" \
+    "debian:$base" timeout 3600 bash -o pipefail -s < "$tmp/job.sh" \
     > "$d/out/container.log" 2>&1
   return 0  # the verdict comes from /out files, not podman's rc
 }
@@ -1097,7 +1127,7 @@ while IFS= read -r n; do
     printf 'job %s %s\n' "$n" "$base" >> "$tmp/tasks"
   done
 done < "$tmp/shard.tsv"
-printf 'ux_job\n' >> "$tmp/tasks"
+[ $new = 1 ] || printf 'ux_job\n' >> "$tmp/tasks"
 
 xargs -P4 -L1 bash -c '"$@"' _ < "$tmp/tasks"
 stamp jobs_ran
@@ -1105,6 +1135,10 @@ stamp jobs_ran
 printf '%s\n' $bases > "$tmp/bases"
 
 # --------------------------------------------------------------- verdicts
+if [ $new = 1 ]; then
+  python3 "$root/compilers_verdict.py" --collect-only "$tmp"
+  exit 0
+fi
 python3 "$root/compilers_verdict.py" "$root" "$tmp"
 
 # Tripwire: a run that silently skipped a check class must not pass.

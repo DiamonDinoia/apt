@@ -10,7 +10,8 @@
 3. `python3 build.py` builds `out/`: the debs, `Packages`, `Release`, and with
    `GPG_KEY_ID` set also `InRelease`, `Release.gpg` and `KEY.gpg`.
 4. `./test_repo.sh`, then `./test_install.sh`, then `./test_gcc17.sh --local`
-   for the gcc nightly.
+   for the gcc nightly, then `./test_compilers.sh --new` for each compiler whose
+   version is not published yet.
 5. The publish step uploads the changed debs to the `repo` release, then the
    index, and then deletes the assets that are no longer in the index.
 6. `./test_gcc17.sh` runs the published-path battery.
@@ -220,9 +221,10 @@ same when a vendor key changes or its server is down. So does a package that fai
 packages go live. A failed package that was never published is left out, and the
 others go live. A failed check of the repository itself still stops the publish.
 
-A gcc nightly that fails `test_gcc17.sh --local` is held in the same way. A held
-nightly compiler is only a warning while its published version is at most 7 days
-old, because a later nightly usually repairs it. Then the run goes red.
+A gcc nightly that fails `test_gcc17.sh --local` is held in the same way, and so is
+each compiler that fails `test_compilers.sh --new`. A held nightly compiler is only a
+warning while its published version is at most 7 days old, because a later nightly
+usually repairs it. Then the run goes red.
 
 Each scheduled workflow ends with `notify.yml`. A failed scheduled run is started
 once more. If that run fails too, `notify.py` opens one issue per workflow with the
@@ -253,7 +255,9 @@ that entry.
 - `test_compilers.sh` is the compiler matrix over the catalog, sharded
   deterministically, in `debian:sid` and `debian:trixie` containers: install by
   name=version, linker and `ldd` sweeps, `exceptions.json` asserted in both
-  directions, compile smoke tests.
+  directions, compile smoke tests. With `--new` it tests `out/` before the publish,
+  but only the compilers whose version is not published yet. After exit 75
+  `install-failed.txt` names the bad ones, or each new one when the suite itself failed.
 - `test_precedence.sh` proves distro precedence against the live archive:
   per-name classification, handover swaps in both directions, and a
   pin-flip-to-600 control.

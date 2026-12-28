@@ -38,7 +38,8 @@ that does not exist. A complete synthetic job MUST pass — without that arm
 the control could pass by failing everything.
 
 Usage: compilers_verdict.py ROOT TMP     # the suite verdict (rc 0/1)
-       compilers_verdict.py --collect-only TMP   # collector pass/fail only
+       compilers_verdict.py --collect-only TMP   # no install-UX leg;
+                                                 # TMP/failed names the bad bundles
        compilers_verdict.py --selftest           # commited control (rc 0)
 """
 import datetime
@@ -71,6 +72,14 @@ UNSUPPLIED = re.compile(r"libc\+\+\.so\.1\.0 libatomic\.so\.1|"
                         r"ompdModule\.so libpython3\.\d+\.so\.1\.0")
 
 
+def versions(index):
+    """Package -> version in the text of an apt index, which must name one."""
+    found = dict(re.findall(r"^Package: (\S+)\n(?:.+\n)*?Version: (\S+)$",
+                            index, re.M))
+    assert found, "the index names no package"
+    return found
+
+
 def ldd_diff(actual, expected):
     return sorted(set(map(tuple, actual)) - set(map(tuple, expected))), \
            sorted(set(map(tuple, expected)) - set(map(tuple, actual)))
@@ -95,6 +104,11 @@ def collect_jobs(tmp, names, bases, emit=print):
     for name in names:
         for base in bases:
             d = f"{tmp}/jobs/{name}.{base}"
+            if not os.path.exists(f"{d}/expect.json"):
+                fail(f"{name}/{base}: no expect.json (render_job refused the "
+                     "bundle; its reason is above)")
+                matrix.append((name, base, "DEAD"))
+                continue
             meta = json.load(open(f"{d}/expect.json"))
             rp = f"{d}/out/report"
             report = open(rp).read().splitlines() if os.path.exists(rp) \
@@ -116,6 +130,9 @@ def collect_jobs(tmp, names, bases, emit=print):
             for line in report:
                 if line.startswith("FAIL"):
                     fails.append(f"{name}/{base}: {line}")
+            if rcv != "0" and not any(l.startswith("FAIL") for l in report):
+                fail(f"{name}/{base}: exit {rcv} without a FAIL line "
+                     "(see container.log)")
 
             # Recorded install-refusal rows: the designed outcome IS the apt
             # refusal (the Breaks-window class), so no payload ever lands and
@@ -522,6 +539,37 @@ def selftest() -> int:
                   and "unexpectedly resolved" not in r.stdout
                   and "Traceback" not in r.stderr, desc)
 
+    # Arm 12: a bundle that render_job refused is DEAD, and TMP/failed names each
+    # bad bundle once and no good one.
+    with tempfile.TemporaryDirectory() as t:
+        for base in ("sid", "trixie"):
+            for name, code in (("gcc-15", "0"), ("gcc-16", "1")):
+                d = _write_job(t, name, base, _synthetic_meta())
+                os.makedirs(f"{d}/out")
+                open(f"{d}/out/report", "w").write("ok    install\n")
+                open(f"{d}/out/rc", "w").write(code)
+                _write_sweep(d, [])
+                open(f"{d}/out/bin.present", "w").write("gcc\ngcc-ar\n")
+            os.makedirs(f"{t}/jobs/gcc-17.{base}")
+        open(f"{t}/shard.tsv", "w").write("gcc-15\ngcc-16\ngcc-17\n")
+        open(f"{t}/bases", "w").write("sid trixie\n")
+        r = _collect_status(t)
+        check(r.returncode == 1 and "Traceback" not in r.stderr
+              and "no expect.json" in r.stdout
+              and open(f"{t}/failed").read() == "gcc-16\ngcc-17\n",
+              "TMP/failed names the bad bundles, a refused render included")
+
+    # Arm 13: a version belongs to its own stanza, and an index without a
+    # package is an error, not a build with nothing new.
+    got = versions("Package: a\nSource: s\nVersion: 1\n\n"
+                   "Package: b\nArchitecture: all\n\nPackage: c\nVersion: 3\n")
+    check(got == {"a": "1", "c": "3"}, "versions reads each stanza alone")
+    try:
+        versions("<html>not an index</html>")
+        check(False, "an index without a package is refused")
+    except AssertionError:
+        check(True, "an index without a package is refused")
+
     print("collector selftest:", "clean" if rc == 0 else "FAILURES above")
     return rc
 
@@ -536,6 +584,11 @@ if __name__ == "__main__":
         fails, matrix = collect_jobs(tmp, names, bases)
         for name, base, res in matrix:
             print(f"  {name:34s} {base:7s} {res}")
+        for f in fails:
+            print(f"FAIL  {f}")
+        with open(f"{tmp}/failed", "w") as f:
+            f.writelines(f"{n}\n" for n in names
+                         if any(x.startswith(f"{n}/") for x in fails))
         sys.exit(1 if fails else 0)
     if len(sys.argv) == 3:
         sys.exit(main(sys.argv[1], sys.argv[2]))
