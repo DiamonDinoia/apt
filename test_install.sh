@@ -178,7 +178,7 @@ sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.s
 # the repository signing it makes apt refuse that source, and Error-Mode=any is
 # what turns apt's warning into a failure. The list file is the evidence that
 # the source was fetched, not merely that the update as a whole survived.
-apt-get update -qq -o APT::Update::Error-Mode=any
+/apt-install --update -o APT::Update::Error-Mode=any
 for f in $INDICES; do
     if [ -s "/var/lib/apt/lists/$f" ]; then
         echo "ok    ${f%_InRelease} verifies against the shipped key"
@@ -201,7 +201,7 @@ else
     echo "ok    positive control: a corrupt key is refused"
 fi
 cp /tmp/key.bak /etc/apt/keyrings/tailscale.gpg
-apt-get update -qq -o APT::Update::Error-Mode=any
+/apt-install --update -o APT::Update::Error-Mode=any
 
 # A package that defers to the distribution has to sit in the 100 stanza. At
 # 600 it outranks the archive and the handover never happens; named in neither
@@ -301,7 +301,7 @@ dpkg-deb --build /tmp/fake/lib /tmp/fake/fakelib.deb >/dev/null
   echo "SHA256: $(sha256sum /tmp/fake/fakelib.deb | cut -d' ' -f1)"; } > /tmp/fake/Packages
 printf 'Types: deb\nURIs: file:/tmp/fake/\nSuites: ./\nTrusted: yes\n' \
     > /etc/apt/sources.list.d/debian.sources
-apt-get update -qq
+/apt-install --update
 printf 'Package: transcontrol\nVersion: 1\nArchitecture: all\nDepends: fakelib\nMaintainer: t <t@invalid>\nDescription: control\n' \
     > /tmp/trans/DEBIAN/control
 dpkg-deb --build /tmp/trans /tmp/trans.deb >/dev/null
@@ -346,7 +346,7 @@ apt-get update -qq
 apt-get install -y --no-install-recommends /repo/diamondinoia-apt_*.deb
 sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.sources
 
-apt-get update -qq
+/apt-install --update
 /apt-install $WANT
 
 # As a user, start $2 and wait $1 seconds for a new window.
@@ -399,7 +399,7 @@ for pkg in $WANT; do
             printf 'FAIL  %-18s Signed-By names %s, which is not there\n' "$pkg" "$key"
             rc=1; continue
         fi
-        if ! apt-get update -qq -o APT::Update::Error-Mode=any >/dev/null; then
+        if ! /apt-install --update -o APT::Update::Error-Mode=any >/dev/null; then
             printf 'FAIL  %-18s apt-get update rejects the source it added\n' "$pkg"
             rc=1; continue
         fi
@@ -510,10 +510,10 @@ sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware
 apt-get update -qq
 apt-get install -y --no-install-recommends /repo/diamondinoia-apt_*.deb
 sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.sources
-apt-get update -qq -o APT::Update::Error-Mode=any
+/apt-install --update -o APT::Update::Error-Mode=any
 for e in $EXTRAS; do
     apt-get install -y --no-install-recommends "$e"
-    apt-get update -qq -o APT::Update::Error-Mode=any
+    /apt-install --update -o APT::Update::Error-Mode=any
 done
 /apt-install "$WANT"
 

@@ -107,7 +107,7 @@ STALE
 to_local /tmp/stale/etc/apt/sources.list.d/diamondinoia.sources
 dpkg-deb --build /tmp/stale /tmp/stale.deb >/dev/null
 apt-get -qq install -y /tmp/stale.deb >/dev/null
-apt-get -qq update
+/apt-install --update
 
 # Reproduce the reported failure first, or the upgrade below proves nothing:
 # without the 100 stanza, the -1 catch-all vetoes the nightly. Debian sid ships
@@ -129,7 +129,7 @@ have=$(dpkg-query -W -f '${Version}' diamondinoia-apt)
     fail "apt upgrade left diamondinoia-apt at $have, not $new_v"
 ok "apt upgrade moves the bootstrap 1.0 -> $new_v"
 to_local /etc/apt/sources.list.d/diamondinoia.sources
-apt-get -qq update
+/apt-install --update
 # Every check below reads a captured string rather than piping into `grep -q`.
 # Under `pipefail` a `grep -q` that exits on the first match sends SIGPIPE to
 # the producer, and the pipeline then reports 141 even though the match was
@@ -146,7 +146,7 @@ sys.exit(0 if m and any(fnmatch.fnmatchcase(sys.argv[2], t) for t in m.group(1).
 PIN
     fail "$pkg is not pinned at 100:$(printf '\n%s' "$pin")"
 ok "pinned at 100"
-apt-get -qq update
+/apt-install --update
 
 # The 100 pin defers to the distribution: Debian's package is the candidate
 # when sid ships one, the nightly only when it does not.

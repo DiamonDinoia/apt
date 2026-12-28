@@ -1,6 +1,6 @@
 #!/bin/bash
-# apt-get install for the test containers. It tells a sid transition apart from
-# a defect in this repository.
+# apt-get install and update for the test containers. The install tells a sid
+# transition apart from a defect in this repository.
 #
 # During a transition, Debian rebuilds a library under a new name. A Debian
 # package that still depends on the old name then cannot be installed until
@@ -14,7 +14,18 @@
 #
 # Usage: apt_install.sh PKG...        (in a container, as root)
 #        apt_install.sh --parse LOG   (prints the packages apt could not satisfy)
+#        apt_install.sh --update [OPTION...]
 set -uo pipefail
+
+# Most third-party sources have no by-hash indexes, so apt refuses the index of
+# one that is in the middle of a sync. Only a fault that stays is a failure.
+if [ "${1:-}" = --update ]; then
+    for wait in 10 30 60 120 0; do
+        apt-get update -qq "${@:2}" && exit 0
+        [ $wait = 0 ] || { echo "apt-get update failed; next try in $wait s" >&2; sleep $wait; }
+    done
+    exit 1
+fi
 
 # apt 3's solver ends its report on "N. X Depends Y" followed by this line.
 parse() {

@@ -529,7 +529,7 @@ apt-get install -y --no-install-recommends /repo/diamondinoia-apt_*.deb \
     >/dev/null 2>&1 ||
   { fail "bootstrap deb refused"; echo "$rc" > "$out/rc"; exit 1; }
 sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.sources
-apt-get update -qq -o APT::Update::Error-Mode=any ||
+/apt-install --update -o APT::Update::Error-Mode=any ||
   { fail "strict update against the local repo"; echo "$rc" > "$out/rc"; exit 1; }
 
 if apt-get install -y --no-install-recommends "$PKG=$VERSION" \
@@ -840,7 +840,7 @@ apt-get -s install 'clang-*' > "$out/glob.clang.base" 2>&1 || true
 apt-get install -y --no-install-recommends /repo/diamondinoia-apt_*.deb \
     >/dev/null || fail "bootstrap deb refused"
 sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.sources
-apt-get update -qq || fail "update with our repo"
+/apt-install --update || fail "update with our repo"
 
 # Each emitted regime-debian name in the shard: clean resolution, and
 # whenever a 500-priority source (the live sid archive, or apt.llvm.org which
@@ -980,7 +980,7 @@ fi
 # baseline ships a gcc-*-<family> spelling), so the same glob must fail for
 # a DIFFERENT reason — the conflict-abort text must be absent.
 rm /etc/apt/sources.list.d/diamondinoia.sources
-apt-get update -qq
+/apt-install --update
 rc4=0
 s=$(apt-get -s install "$R3GLOB" </dev/null 2>&1) || rc4=$?
 if grep -q 'Reached two conflicting assignments' <<<"$s"; then
@@ -1101,7 +1101,7 @@ job() { # $1 bundle $2 baseline
   "$engine" run --rm -i \
     -v "$repo:/repo:ro" \
     -v "$d/cfg:/cfg:ro" -v "$d/out:/out" \
-    -v "$root/ldd_sweep.sh:/ldd-sweep:ro" \
+    -v "$root/ldd_sweep.sh:/ldd-sweep:ro" -v "$root/apt_install.sh:/apt-install:ro" \
     "debian:$base" timeout 3600 bash -o pipefail -s < "$tmp/job.sh" \
     > "$d/out/container.log" 2>&1
   return 0  # the verdict comes from /out files, not podman's rc
@@ -1113,7 +1113,7 @@ ux_job() {
   echo "==> job install-UX/sid"
   "$engine" run --rm -i \
     -v "$repo:/repo:ro" \
-    -v "$d:/out" \
+    -v "$d:/out" -v "$root/apt_install.sh:/apt-install:ro" \
     debian:sid bash -o pipefail -s < "$tmp/ux.sh" \
     > "$d/container.log" 2>&1
   return 0
