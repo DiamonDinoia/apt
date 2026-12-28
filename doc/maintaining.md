@@ -122,7 +122,9 @@ Machines carrying hand-added copies can drop them:
 `mirror.py` moves `catalog.json` payloads onto the `mirror` release and records
 sha256, size and a per-payload analysis into `mirror-manifest.json` at mirror
 time. Stables are immutable: a size or ETag change upstream is an alarm and
-`mirror.py check` exits 1 naming it. Trunk nightlies rotate: a dated payload is
+`mirror.py check` exits 1 naming it. A stable that a newer point release replaced
+is deleted 14 days after the published index stops naming it, because a GitHub
+release holds at most 1000 assets. Trunk nightlies rotate: a dated payload is
 deleted only when the published index was fetched and verified, no package
 names the payload, it is at least 14 days old, and it is not the newest dated
 asset of its class in its family (renamed payloads and raw dated leftovers

@@ -11,7 +11,8 @@ Modes and exit codes (S8's workflows map onto this contract):
 
   sync [--max N] [--dry-run] [payload ...]
       Mutating. Per trunk family: ghost cleanup, legacy adoption,
-      reconciliation, rotation, pruning; then the same for stables.
+      reconciliation, rotation, pruning; then stables: removal of the
+      replaced ones, reconciliation, pulls.
       --dry-run prints the pruning plan and deletes nothing.
       Rotations to unseen dates and selector-named first pulls are the
       "new payloads" and --max N caps their CE downloads per run
@@ -85,7 +86,10 @@ their own newest independently (the current build pins the newest
 renamed payload before publication can name it).
 Rows naming assets an external pass already pruned (the
 mirror.sh-era nightly keeps its own window on main) are reaped at the
-family pass — rotation never alarms, stables never reap. Retention
+family pass — rotation never alarms, stables never reap. A stable that
+the catalog replaced with a newer point release is deleted 14 days after
+a verified index first did not name it: a GitHub release holds at most
+1000 assets. Retention
 spans the whole renamed namespace of a family:
 every asset matching the family's rename regex counts, whatever major
 it carries. Release assets whose state is not "uploaded" are corrupt
@@ -148,6 +152,8 @@ nothing changed):
              family/date/major   trunk rows (major parsed from the
                                  name for legacy rows)
              legacy    true on adopted rows
+             replaced  yyyymmdd, only on a stable that neither the catalog
+                       nor the published index names: the first such day
              analysis  as above; null on legacy rows
 
 Env overrides (test hooks): MIRROR_REPO (default GITHUB_REPOSITORY or
@@ -620,9 +626,9 @@ def dated_prefix_listing(family: str) -> dict[str, str]:
 def referenced_payloads(text: str) -> set[str]:
     """Payload asset names the published Packages index names. The deb
     stanzas carry the pinned payload asset in the Description field, so a
-    scan for .tar.xz tokens is the full set prune must never delete. Call
-    it only on an index fetch_referenced_payloads verified."""
-    return set(re.findall(r"[A-Za-z0-9][A-Za-z0-9._+~-]*\.tar\.xz", text))
+    scan for .tar.xz and .tar.gz tokens is the full set prune must never
+    delete. Call it only on an index fetch_referenced_payloads verified."""
+    return set(re.findall(r"[A-Za-z0-9][A-Za-z0-9._+~-]*\.tar\.[xg]z", text))
 
 
 def fetch_referenced_payloads(base: str = INDEX_URL,
@@ -660,6 +666,29 @@ def fetch_referenced_payloads(base: str = INDEX_URL,
         return None
 
 
+def prune_cutoff(today: str, keep_days: int = KEEP_DAYS) -> str:
+    """The newest yyyymmdd that is at least `keep_days` before today."""
+    return (datetime.date(int(today[:4]), int(today[4:6]), int(today[6:8]))
+            - datetime.timedelta(days=keep_days)).strftime("%Y%m%d")
+
+
+def replaced_stables(catalog: dict, rows: dict, referenced: set[str],
+                     today: str) -> list[str]:
+    """Stables to delete: the catalog replaced them and the verified index
+    has not named them for KEEP_DAYS. Records the first such day in the row,
+    and removes it from a row that is in use again."""
+    used = referenced | {e["asset"] for e in catalog["packaged"]}
+    drops = []
+    for b, row in sorted(rows.items()):
+        if row["kind"] != "stable":
+            continue
+        if b in used:
+            row.pop("replaced", None)
+        elif row.setdefault("replaced", today) <= prune_cutoff(today):
+            drops.append(b)
+    return drops
+
+
 def prune_plan(dated_assets: list[str], rx: re.Pattern,
                referenced: set[str], today: str,
                keep_names: set[str] | None = None,
@@ -685,8 +714,7 @@ def prune_plan(dated_assets: list[str], rx: re.Pattern,
     # referenced or keep_names would have protected it.
     for n in dated_assets:
         dateof(n)
-    cutoff = (datetime.date(int(today[:4]), int(today[4:6]), int(today[6:8]))
-              - datetime.timedelta(days=keep_days)).strftime("%Y%m%d")
+    cutoff = prune_cutoff(today, keep_days)
     return sorted((n for n in dated_assets
                    if n not in referenced and n not in keep
                    and dateof(n) <= cutoff),
@@ -984,6 +1012,8 @@ def cmd_sync(max_downloads: int | None, selectors: list[str],
                   if (keys := safe_dated_prefix_listing(fam))}
     plan = build_prune_plan(catalog, uploaded, referenced, today,
                             live_dates) if referenced is not None else {}
+    replaced = (replaced_stables(catalog, rows, referenced, today)
+                if referenced is not None else [])
 
     if dry_run:
         # Read-only: print the plan normal sync would execute and exit
@@ -999,6 +1029,8 @@ def cmd_sync(max_downloads: int | None, selectors: list[str],
         for fam in sorted(plan):
             for n in plan[fam]:
                 print(f"{fam}: would prune {n}")
+        for n in replaced:
+            print(f"stable: would prune {n}")
         return 1 if listing_failed[0] else 0
 
 
@@ -1156,8 +1188,16 @@ def cmd_sync(max_downloads: int | None, selectors: list[str],
                 del rows[rk]
             save_manifest(manifest)
 
-    # --- stables: verify mirrored, reconcile row-less release assets,
-    #     pull selector-named pending ones ---
+    # --- stables: remove replaced, verify mirrored, reconcile row-less
+    #     release assets, pull selector-named pending ones ---
+    for n in replaced:
+        # Absent: a run died between this delete and its manifest commit.
+        if n in uploaded:
+            print(f"stable: pruning {n}, replaced since {rows[n]['replaced']}")
+            delete_asset(uploaded[n]["id"], n)
+            del uploaded[n]
+        del rows[n]
+        save_manifest(manifest)
     entries = catalog["packaged"]
     if selectors:
         by_asset = {e["asset"]: e for e in entries}
@@ -1938,6 +1978,53 @@ def cmd_selftest() -> int:
                bad_rc != 0, f"rc={bad_rc}")
     finally:
         g.update(saved3c)
+
+    # ---------------- replaced stables, through cmd_sync: one row for each
+    # condition of the rule, plus an asset that an interrupted run deleted.
+    current = catalog["packaged"][0]["asset"]
+    fixture = {current: rel_date(35), "named-1.tar.gz": rel_date(35),
+               "new-1.tar.xz": None, "young-1.tar.xz": rel_date(13),
+               "old-1.tar.xz": rel_date(14), "gone-1.tar.xz": rel_date(14)}
+    named = referenced_payloads("Description: Clang 3.2 (named-1.tar.gz)\n")
+    for label, refs, dry, want_deleted, want_rows in (
+            ("a replaced stable is deleted after 14 days, and only then",
+             named, False, ["old-1.tar.xz"],
+             {current: None, "named-1.tar.gz": None,
+              "new-1.tar.xz": rel_date(0), "young-1.tar.xz": rel_date(13)}),
+            ("index None: no stable is deleted or marked",
+             None, False, [], fixture),
+            ("dry-run names the replaced stables and deletes none",
+             named, True, [], None)):
+        deleted = []
+        stable_rows = {n: {"kind": "stable", "asset": n, "size": 1,
+                           "sha256": "0" * 64} | ({"replaced": d} if d else {})
+                       for n, d in fixture.items()}
+        saved4 = {k: g[k] for k in
+                  ("get_release", "fetch_referenced_payloads", "delete_asset",
+                   "save_manifest", "dated_prefix_listing", "datetime",
+                   "load_manifest")}
+        try:
+            g["get_release"] = lambda *a, **kw: one_release(
+                *(n for n in fixture if n != "gone-1.tar.xz"))
+            g["fetch_referenced_payloads"] = lambda refs=refs: refs
+            g["delete_asset"] = lambda aid, n: deleted.append(n)
+            g["save_manifest"] = lambda *a, **kw: None
+            g["dated_prefix_listing"] = lambda fam, live=live: live
+            g["datetime"] = FakeDateTime
+            g["load_manifest"] = lambda: {"meta": manifest_meta(),
+                                          "rows": stable_rows}
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                sync_rc = cmd_sync(max_downloads=0, selectors=[],
+                                   dry_run=dry)
+            got_rows = {n: r.get("replaced") for n, r in stable_rows.items()}
+            expect(label, sync_rc == 0 and deleted == want_deleted
+                   and (got_rows == want_rows if not dry else
+                        re.findall("would prune (.+)", buf.getvalue())
+                        == ["gone-1.tar.xz", "old-1.tar.xz"]),
+                   f"rc={sync_rc} deleted={deleted} rows={got_rows}")
+        finally:
+            g.update(saved4)
 
     # positive control: a foreign name in the plan must raise, never sort wrong
     try:
