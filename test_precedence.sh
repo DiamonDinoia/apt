@@ -107,6 +107,10 @@ for l in $legs; do
     esac
 done
 
+# The build reads release metadata, and GitHub permits an anonymous caller only
+# 60 calls per hour. gh gives the token of the user, or GH_TOKEN on a runner.
+export GITHUB_TOKEN="${GITHUB_TOKEN:-$(command -v gh >/dev/null && gh auth token 2>/dev/null)}"
+
 tree=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -353,7 +357,8 @@ gpg --batch --pinentry-mode loopback --passphrase '' \
 export GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/{print $5; exit}')
 ( cd "$work/src" && python3 build.py $(printf -- '--only %s ' "${emits[@]}") ) \
     > "$work/logs/build.log" 2>&1 || {
-        fail "the scratch build itself failed"; tail -20 "$work/logs/build.log"; exit 1; }
+        fail "the scratch build itself failed: $(tail -n 1 "$work/logs/build.log")"
+        tail -20 "$work/logs/build.log"; exit 1; }
 boot=$(cd "$work/src/out" && echo diamondinoia-apt_*_all.deb)
 pass "scratch repo built and signed (${#emits[@]} bundles + bootstrap $boot)"
 
