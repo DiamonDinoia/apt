@@ -34,9 +34,12 @@ def cause(gh, run: str) -> str:
         steps = [s["name"] for s in job["steps"] if s["conclusion"] in BAD]
         out.append(f"{job['name']}: {', '.join(steps) or job['conclusion']}")
         try:
-            log = gh("api", f"{api}/jobs/{job['id']}/logs")
+            # gh refuses text with color codes without the flag, and each log has them.
+            log = gh("api", "--allow-escape-sequences", f"{api}/jobs/{job['id']}/logs")
         except subprocess.CalledProcessError:
-            continue                          # a job that never started has no log
+            out.append("    no log")          # for example, a job that never started
+            continue
+        log = re.sub(r"\x1b\[[0-9;]*m", "", log)
         lines = [line.partition(" ")[2] for line in log.splitlines()]
         end = next((i for i, line in enumerate(lines)
                     if line.startswith("##[error]")), len(lines))
@@ -87,10 +90,11 @@ def selftest() -> int:
             {"name": "Plan", "conclusion": "failure"}]},
         {"id": 3, "name": "matrix", "conclusion": "cancelled", "steps": []},
         {"id": 4, "name": "notify", "conclusion": None, "steps": []}]}
-    logs = {1: "T ok    zed\nT FAIL  zoom 7.1 opens no window\nT ##[error]exit 1\n",
+    logs = {1: "T ok    zed\nT \x1b[31mFAIL  zoom 7.1 opens no window\x1b[0m\n"
+               "T ##[error]exit 1\n",
             2: "T first\n" + "T x\n" * 9 + "T last\nT ##[error]exit 1\nT cleanup\n"}
     why = ("build: Install\n    FAIL  zoom 7.1 opens no window\n"
-           "plan: Plan\n" + "    x\n" * 9 + "    last\nmatrix: cancelled")
+           "plan: Plan\n" + "    x\n" * 9 + "    last\nmatrix: cancelled\n    no log")
     rc = 0
     for label, event, results, issues, want in (
             ("a scheduled failure runs once more", "schedule", "failure,skipped", [],
@@ -119,8 +123,8 @@ def selftest() -> int:
             if args[0] == "api" and args[1].endswith("runs/9/jobs?per_page=100"):
                 return json.dumps(jobs)
             if args[0] == "api":
-                job = int(args[1].split("/")[-2])
-                if job not in logs:
+                job = int(args[-1].split("/")[-2])
+                if job not in logs or "--allow-escape-sequences" not in args:
                     raise subprocess.CalledProcessError(1, args)
                 return logs[job]
             calls.append(" ".join(args))
