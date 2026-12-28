@@ -45,8 +45,9 @@ jobs:
       - name: Pull base images
         run: |
           set -euo pipefail
-          docker pull debian:sid
-          docker pull debian:trixie
+          engine=$(command -v podman || command -v docker)
+          $engine pull debian:sid
+          $engine pull debian:trixie
 
       - name: Free runner disk
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
