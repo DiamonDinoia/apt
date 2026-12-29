@@ -46,6 +46,8 @@ jobs:
         run: python3 notify.py selftest
       - name: Held packages
         run: ./tests/held_packages.sh
+      - name: Hold of the packages that fail a gate
+        run: ./tests/gate.sh
       - name: Retry of apt-get update
         run: ./tests/apt_update.sh
       - name: Gate for new compilers

@@ -14,17 +14,34 @@
 #
 # Usage: apt_install.sh PKG...        (in a container, as root)
 #        apt_install.sh --parse LOG   (prints the packages apt could not satisfy)
-#        apt_install.sh --update [OPTION...]
+#        apt_install.sh --update
 set -uo pipefail
 
 # Most third-party sources have no by-hash indexes, so apt refuses the index of
 # one that is in the middle of a sync. Only a fault that stays is a failure.
+# Then each third-party source that fails alone is disabled, so that the outage
+# of one vendor does not hold the packages of the others. A /down that the
+# containers share names these sources, because each one waits minutes to see it.
 if [ "${1:-}" = --update ]; then
+    sources=${SOURCES:-/etc/apt/sources.list.d} down=${DOWN:-/down}
+    update() { apt-get update -qq -o APT::Update::Error-Mode=any "$@"; }
+    for src in "$sources"/*.sources; do
+        [ ! -e "$down/${src##*/}" ] || mv "$src" "$src.disabled"
+    done
     for wait in 10 30 60 120 0; do
-        apt-get update -qq "${@:2}" && exit 0
+        update && exit 0
         [ $wait = 0 ] || { echo "apt-get update failed; next try in $wait s" >&2; sleep $wait; }
     done
-    exit 1
+    for src in "$sources"/*.sources; do
+        case ${src##*/} in debian.sources | diamondinoia.sources) continue ;; esac
+        update -o Dir::Etc::SourceList="$src" -o Dir::Etc::SourceParts=/dev/null \
+            -o APT::Get::List-Cleanup=0 && continue
+        echo "DOWN  ${src##*/}"
+        mv "$src" "$src.disabled"
+        [ ! -d "$down" ] || touch "$down/${src##*/}"
+    done
+    update || exit 1
+    exit 0
 fi
 
 # apt 3's solver ends its report on "N. X Depends Y" followed by this line.

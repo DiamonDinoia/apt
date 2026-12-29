@@ -66,8 +66,11 @@ jobs:
       # dated trunk nightlies into the release (deletes a dated payload only when
       # no package in the live published index names it and it is older than 14
       # days), pacing its GitHub calls; --max 4 covers a normal
-      # day's rotations.
+      # day's rotations. The other packages do not need tonight's payloads, so a
+      # failed sync makes the run red only in the last step.
       - name: Mirror the nightly payloads
+        id: mirror
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 mirror.py sync --max 4
@@ -108,8 +111,12 @@ jobs:
         # last step of this job turns that into a red run.
         run: python3 build.py || [ $? -eq 75 ]
 
+      # gate.sh puts each package that fails a gate back to its published .deb.
+      # The last step of this job names it, and the other packages go live.
       - name: Verify the repository is usable
-        run: ./test_repo.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gate.sh ./test_repo.sh
 
       # CLion alone unpacks to a few GB inside the container.
       - name: Free runner disk
@@ -118,42 +125,24 @@ jobs:
       # One container per package, so a dependency one package declares cannot
       # stand in for another that forgot to. Peak disk is one package, not all
       # of them, because each container is removed before the next starts.
-      # A package that fails (75) goes back to its published .deb, and the last
-      # step of this job names it. The other packages still go live.
       - name: Install each package alone in a clean Debian sid container
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          rc=0
-          ./test_install.sh || rc=$?
-          [ $rc -eq 75 ] || exit $rc
-          xargs python3 build.py --hold < install-failed.txt
-          ./test_repo.sh
+        run: ./gate.sh ./test_install.sh
 
       # Debian's testing migration: a new gcc nightly goes live only after its
-      # compile battery and ldd sweep pass against out/. A nightly that fails
-      # (75) goes back to its published .deb, as above.
+      # compile battery and ldd sweep pass against out/.
       - name: Gate the gcc nightly before it goes live
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          rc=0
-          ./test_gcc17.sh --local || rc=$?
-          [ $rc -eq 75 ] || exit $rc
-          xargs python3 build.py --hold < install-failed.txt
-          ./test_repo.sh
+        run: ./gate.sh ./test_gcc17.sh --local
 
       # The same for each compiler with a version that is not published yet: the
       # weekly validate-compilers run is too late for a new point release.
       - name: Gate the new compilers before they go live
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          rc=0
-          ./test_compilers.sh --new || rc=$?
-          [ $rc -eq 75 ] || exit $rc
-          xargs python3 build.py --hold < install-failed.txt
-          ./test_repo.sh
+        run: ./gate.sh ./test_compilers.sh --new
 
       - name: Drop payloads for versions no longer referenced
         run: mkdir -p dl && find dl -type f -mtime +30 -delete
@@ -213,8 +202,14 @@ jobs:
       # A nightly compiler gets 7 days first: trunk often repairs itself, and
       # then nothing has to change in this repository.
       - name: Fail on packages that kept their published version
+        env:
+          MIRROR: ${{ steps.mirror.outcome }}
         run: |
           set -euo pipefail
+          if [ "$MIRROR" = failure ]; then
+            echo "FAIL  the mirror sync failed, see its step"
+            trap 'exit 1' EXIT
+          fi
           [ -s failed-packages.txt ] || exit 0
           awk -v limit="$(date -u -d '7 days ago' +%Y%m%d)" '
             NR == FNR { held[$1]; next }

@@ -77,7 +77,8 @@ echo "ok    apt_install.sh --parse names libonnxruntime1.23 in the 2026-12-08 re
 # The merged spec is the single test interface: wrapper shapes and `with`,
 # bundle markers (install == "bundle"), defer groups and repos all read here.
 spec=$(mktemp)
-trap 'rm -f "$spec"; [ -n "${xserver:-}" ] && "$engine" rm -fv "$xserver" >/dev/null
+down=$(mktemp -d)     # the third-party sources that are down (apt_install.sh)
+trap 'rm -rf "$spec" "$down"; [ -n "${xserver:-}" ] && "$engine" rm -fv "$xserver" >/dev/null
       [ -n "${gnupg:-}" ] && rm -rf "$gnupg"' EXIT
 python3 "$root/build.py" --dump-spec > "$spec"
 
@@ -157,7 +158,7 @@ print(' '.join(out))" "$1"
 }
 
 echo "==> repository checks"
-"$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" -e "DEFER=$defer" -e "PT=$ptnames" \
+"$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" -v "$down:/down" -e "DEFER=$defer" -e "PT=$ptnames" \
     -e "INDICES=$(indices '')" debian:sid \
     bash -eo pipefail -s <<'SCRIPT'
 rc=0
@@ -175,33 +176,38 @@ grep '^Pin-Priority: 600' /etc/apt/preferences.d/diamondinoia >/dev/null
 sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.sources
 
 # The bootstrap also carries third-party sources. A key that no longer matches
-# the repository signing it makes apt refuse that source, and Error-Mode=any is
-# what turns apt's warning into a failure. The list file is the evidence that
-# the source was fetched, not merely that the update as a whole survived.
-/apt-install --update -o APT::Update::Error-Mode=any
+# the repository signing it makes apt refuse that source, which then counts as
+# down. The list file is the evidence that the source was fetched, not merely
+# that the update as a whole survived.
+/apt-install --update
 for f in $INDICES; do
     if [ -s "/var/lib/apt/lists/$f" ]; then
         echo "ok    ${f%_InRelease} verifies against the shipped key"
+    elif [ -n "$(ls /down)" ]; then
+        echo "DOWN  no index at /var/lib/apt/lists/$f"
     else
         echo "FAIL  no index at /var/lib/apt/lists/$f"; rc=1
     fi
 done
 
-# Positive control for the loop above, on one source rather than all of them:
-# the same strict update has to reject a source whose key is noise. tailscale
-# is the cheapest to refetch. A loop that only ever sees good keys proves
-# nothing. The key is restored and the source refetched, so the container is
-# left in the state the checks after this one expect.
-cp /etc/apt/keyrings/tailscale.gpg /tmp/key.bak
-head -c 64 /dev/urandom > /etc/apt/keyrings/tailscale.gpg
-rm -f /var/lib/apt/lists/pkgs.tailscale.com*
-if apt-get update -qq -o APT::Update::Error-Mode=any >/dev/null 2>&1; then
-    echo "FAIL  positive control: a corrupt tailscale key verified anyway"; rc=1
+# Positive control for the loop above: a strict update has to reject a source
+# whose key is noise, and accept it again with the real key. The source is our
+# own, which no outage of a vendor reaches.
+ours() {
+    rm -f /var/lib/apt/lists/_repo_*
+    apt-get update -qq -o APT::Update::Error-Mode=any -o APT::Get::List-Cleanup=0 \
+        -o Dir::Etc::SourceList=/etc/apt/sources.list.d/diamondinoia.sources \
+        -o Dir::Etc::SourceParts=/dev/null
+}
+cp /etc/apt/keyrings/diamondinoia.gpg /tmp/key.bak
+head -c 64 /dev/urandom > /etc/apt/keyrings/diamondinoia.gpg
+if ours >/dev/null 2>&1; then
+    echo "FAIL  positive control: a corrupt key verified anyway"; rc=1
 else
     echo "ok    positive control: a corrupt key is refused"
 fi
-cp /tmp/key.bak /etc/apt/keyrings/tailscale.gpg
-/apt-install --update -o APT::Update::Error-Mode=any
+cp /tmp/key.bak /etc/apt/keyrings/diamondinoia.gpg
+ours
 
 # A package that defers to the distribution has to sit in the 100 stanza. At
 # 600 it outranks the archive and the handover never happens; named in neither
@@ -315,6 +321,12 @@ exit $rc
 SCRIPT
 rc=$?
 : > "$root/install-failed.txt"
+# The published bootstrap already has these sources, so the new one waits.
+for src in "$down"/*; do
+  [ -e "$src" ] || continue
+  echo "FAIL  apt cannot read ${src##*/}; the bootstrap keeps its published .deb"
+  echo diamondinoia-apt > "$root/install-failed.txt"
+done
 
 # The X server for the window check below. It has its own container because xvfb
 # installs Mesa, which hides a graphics driver that `depends` forgets. xev writes
@@ -338,7 +350,7 @@ for pkg in $wrappers; do
 s = json.load(open('$spec'))
 w = s['wrappers'].get('$pkg') or s['bundles'].get('$pkg', {})
 print(' '.join(w.get('links', {})))")
-  "$engine" run --rm -i --volumes-from "$xserver" -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
+  "$engine" run --rm -i --volumes-from "$xserver" -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" -v "$down:/down" \
       -e "WANT=$pkg" -e "LINKS=$links" \
       -e "INDICES=$(indices "${pkg#diamondinoia-repo-}")" debian:sid \
       bash -eo pipefail -s <<'SCRIPT'
@@ -391,15 +403,14 @@ for pkg in $WANT; do
     elif src=$(dpkg -L "$pkg" | grep '^/etc/apt/sources.list.d/.*\.sources$'); then
         # A repository package installs no program, so the property to check is
         # that apt can fetch and verify the source it added with the key it
-        # shipped. Error-Mode=any turns apt's warning about a failed source into
-        # a failure, and the list file proves this source was the one fetched
-        # rather than the update merely succeeding on the others.
+        # shipped. The list file proves this source was the one fetched rather
+        # than the update merely succeeding on the others.
         key=$(sed -n 's|^Signed-By: ||p' "$src")
         if [ ! -s "$key" ]; then
             printf 'FAIL  %-18s Signed-By names %s, which is not there\n' "$pkg" "$key"
             rc=1; continue
         fi
-        if ! /apt-install --update -o APT::Update::Error-Mode=any >/dev/null; then
+        if ! /apt-install --update >/dev/null; then
             printf 'FAIL  %-18s apt-get update rejects the source it added\n' "$pkg"
             rc=1; continue
         fi
@@ -500,7 +511,7 @@ for line in ${passthrough[@]+"${passthrough[@]}"}; do
   case " $want " in *" $pkg "*) ;; *) continue ;; esac
   extras=${line#"$pkg"}; extras=${extras# }
   echo "==> $pkg"
-  "$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" \
+  "$engine" run --rm -i -e DEBIAN_FRONTEND=noninteractive -v "$repo:/repo:ro" -v "$root/apt_install.sh:/apt-install:ro" -v "$down:/down" \
       -e "WANT=$pkg" -e "EXTRAS=$extras" \
       debian:sid bash -eo pipefail -s <<'SCRIPT'
 # Passthrough packages are hardware metapackages: half their Depends live in
@@ -510,10 +521,10 @@ sed -i 's/^Components: main$/Components: main contrib non-free non-free-firmware
 apt-get update -qq
 apt-get install -y --no-install-recommends /repo/diamondinoia-apt_*.deb
 sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.sources
-/apt-install --update -o APT::Update::Error-Mode=any
+/apt-install --update
 for e in $EXTRAS; do
     apt-get install -y --no-install-recommends "$e"
-    /apt-install --update -o APT::Update::Error-Mode=any
+    /apt-install --update
 done
 /apt-install "$WANT"
 

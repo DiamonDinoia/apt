@@ -216,15 +216,25 @@ A series-wide glob over an unversioned-analog cross family aborts apt with
 A package that fails its rebuild keeps its last published .deb in the index,
 and the run still goes red. The nightly names each such package in
 `failed-packages.txt`. The bootstrap and the `diamondinoia-repo-*` packages do the
-same when a vendor key changes or its server is down. So does a package that fails
-`test_install.sh`: `build.py --hold` puts its published .deb back, and the other
-packages go live. A failed package that was never published is left out, and the
-others go live. A failed check of the repository itself still stops the publish.
+same when a vendor key changes or its server is down. A failed package that was
+never published is left out, and the others go live.
 
-A gcc nightly that fails `test_gcc17.sh --local` is held in the same way, and so is
-each compiler that fails `test_compilers.sh --new`. A held nightly compiler is only a
-warning while its published version is at most 7 days old, because a later nightly
-usually repairs it. Then the run goes red.
+Each test before the publish runs through `gate.sh`. A test that exits 75 names the
+bad packages in `install-failed.txt`. `gate.sh` calls `build.py --hold`, which puts
+their published .debs back, and the other packages go live. Each other failure is a
+fault of the repository itself and stops the publish. These faults hold a package:
+
+- its payload does not answer (`test_repo.sh`);
+- it fails `test_install.sh`, or `test_gcc17.sh --local` for the gcc nightly, or
+  `test_compilers.sh --new` for a new compiler version;
+- apt cannot read a third-party source for about 4 minutes. This holds the package that
+  ships the source: the bootstrap or a `diamondinoia-repo-*` package.
+  `apt_install.sh --update` disables the source in the test containers, so that the
+  other packages are tested without it.
+
+A failed `mirror.py sync` does not stop the publish, but the run goes red at the end.
+A held nightly compiler is only a warning while its published version is at most
+7 days old, because a later nightly usually repairs it. Then the run goes red.
 
 Each scheduled workflow ends with `notify.yml`. A failed scheduled run is started
 once more. If that run fails too, `notify.py` opens one issue per workflow with the

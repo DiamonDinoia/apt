@@ -529,7 +529,7 @@ apt-get install -y --no-install-recommends /repo/diamondinoia-apt_*.deb \
     >/dev/null 2>&1 ||
   { fail "bootstrap deb refused"; echo "$rc" > "$out/rc"; exit 1; }
 sed -i 's|^URIs: .*|URIs: file:///repo/|' /etc/apt/sources.list.d/diamondinoia.sources
-/apt-install --update -o APT::Update::Error-Mode=any ||
+/apt-install --update ||
   { fail "strict update against the local repo"; echo "$rc" > "$out/rc"; exit 1; }
 
 if apt-get install -y --no-install-recommends "$PKG=$VERSION" \

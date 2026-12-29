@@ -25,7 +25,11 @@
 # in a Debian sid container. Simulating it against whatever archive this host
 # happens to carry fails on packages that install correctly.
 #
-# Nothing is installed and nothing outside the temporary directory is written.
+# Nothing is installed and nothing outside the temporary directory is written,
+# except install-failed.txt.
+#
+# Exit 75: only payloads did not answer, and install-failed.txt names their
+# packages. Exit 1: a check of the repository itself failed.
 set -uo pipefail
 
 repo=$(cd "$(dirname "$0")" && pwd)/out
@@ -137,7 +141,9 @@ xargs -0 -r -n 3 -P 8 bash -c '
   printf "ok    %-18s payload %s %s\n" "$pkg" "$code" "${sha:0:12}"
 ' _ < "$work/probes" > "$work/probe-out"
 sort "$work/probe-out"
-grep -q '^FAIL' "$work/probe-out" && fail=1
+# A dead payload is a fault of its package only, see the end of this script.
+unreachable=$(sed -n 's/^FAIL  \([^ ]*\) *payload unreachable: .*/\1/p' "$work/probe-out")
+grep '^FAIL' "$work/probe-out" | grep -v ' payload unreachable: ' >/dev/null && fail=1
 
 # Positive control for check 2: the reachability probe must fail on a URL that
 # does not resolve, or a dead payload would pass unnoticed.
@@ -856,4 +862,6 @@ no-all-errors.sh|curl -fsSL https://example.invalid/x -o x --retry 8
 no-all-errors-O.sh|curl -fsSLO https://example.invalid/x --retry 8
 PLANTED
 
-exit $fail
+[ $fail -eq 0 ] && [ -n "$unreachable" ] || exit $fail
+printf '%s\n' "$unreachable" > "$(dirname "$0")/install-failed.txt"
+exit 75
