@@ -1,12 +1,5 @@
 {
-  "binnmu": {
-    "gcc-17": "17~trunk20261227+b1",
-    "gcc-17-aarch64-linux-gnu": "17~trunk20261227+b1",
-    "gcc-17-arm-linux-gnueabihf": "17~trunk20261227+b1",
-    "gcc-17-powerpc64-linux-gnu": "17~trunk20261227+b1",
-    "gcc-17-powerpc64le-linux-gnu": "17~trunk20261227+b1",
-    "gcc-17-riscv64-linux-gnu": "17~trunk20261227+b1"
-  },
+  "binnmu": {},
   "debian": {
     "sid": {
       "compilers": {
@@ -6424,7 +6417,7 @@
     },
     "opt/.buildrevs/SPIRV-Tools": {
       "bytes": 41,
-      "modified": "2026-12-24T00:20:29.000Z"
+      "modified": "2026-12-29T00:20:45.000Z"
     },
     "opt/.buildrevs/aburi": {
       "bytes": 41,
@@ -6432,15 +6425,15 @@
     },
     "opt/.buildrevs/arm32": {
       "bytes": 11,
-      "modified": "2026-12-28T00:56:28.000Z"
+      "modified": "2026-12-29T00:56:25.000Z"
     },
     "opt/.buildrevs/arm64": {
       "bytes": 11,
-      "modified": "2026-12-28T00:56:44.000Z"
+      "modified": "2026-12-29T00:56:53.000Z"
     },
     "opt/.buildrevs/bpf": {
       "bytes": 11,
-      "modified": "2026-12-28T00:42:34.000Z"
+      "modified": "2026-12-29T00:41:43.000Z"
     },
     "opt/.buildrevs/c2rust": {
       "bytes": 48,
@@ -6516,7 +6509,7 @@
     },
     "opt/.buildrevs/clang_amdgpu": {
       "bytes": 59,
-      "modified": "2026-12-28T00:55:08.000Z"
+      "modified": "2026-12-29T00:57:05.000Z"
     },
     "opt/.buildrevs/clang_assertions": {
       "bytes": 59,
@@ -6528,7 +6521,7 @@
     },
     "opt/.buildrevs/clang_barry": {
       "bytes": 59,
-      "modified": "2026-12-24T18:58:03.000Z"
+      "modified": "2026-12-28T19:16:33.000Z"
     },
     "opt/.buildrevs/clang_bb_p2996": {
       "bytes": 59,
@@ -6724,7 +6717,7 @@
     },
     "opt/.buildrevs/clspv": {
       "bytes": 41,
-      "modified": "2026-12-24T01:02:48.000Z"
+      "modified": "2026-12-29T01:04:37.000Z"
     },
     "opt/.buildrevs/clspv1": {
       "bytes": 41,
@@ -6752,7 +6745,7 @@
     },
     "opt/.buildrevs/dotnet": {
       "bytes": 48,
-      "modified": "2026-12-27T00:44:47.000Z"
+      "modified": "2026-12-29T00:45:02.000Z"
     },
     "opt/.buildrevs/dxc": {
       "bytes": 45,
@@ -6768,7 +6761,7 @@
     },
     "opt/.buildrevs/gcc": {
       "bytes": 59,
-      "modified": "2026-12-28T00:49:59.000Z"
+      "modified": "2026-12-29T00:49:20.000Z"
     },
     "opt/.buildrevs/gcc.thephd.dev": {
       "bytes": 59,
@@ -6844,7 +6837,7 @@
     },
     "opt/.buildrevs/gcc_gccrs_master": {
       "bytes": 59,
-      "modified": "2026-12-27T00:28:24.000Z"
+      "modified": "2026-12-29T00:27:12.000Z"
     },
     "opt/.buildrevs/gcc_ilazaric_enclosing_cast": {
       "bytes": 59,
@@ -6896,7 +6889,7 @@
     },
     "opt/.buildrevs/go": {
       "bytes": 48,
-      "modified": "2026-12-26T00:21:12.000Z"
+      "modified": "2026-12-29T00:20:58.000Z"
     },
     "opt/.buildrevs/hylo": {
       "bytes": 41,
@@ -6944,7 +6937,7 @@
     },
     "opt/.buildrevs/miri": {
       "bytes": 27,
-      "modified": "2026-12-28T01:02:10.000Z"
+      "modified": "2026-12-29T01:01:24.000Z"
     },
     "opt/.buildrevs/mlir_trunk": {
       "bytes": 59,
@@ -6976,11 +6969,11 @@
     },
     "opt/.buildrevs/riscv32": {
       "bytes": 11,
-      "modified": "2026-12-28T01:17:10.000Z"
+      "modified": "2026-12-29T00:59:08.000Z"
     },
     "opt/.buildrevs/riscv64": {
       "bytes": 11,
-      "modified": "2026-12-28T01:07:28.000Z"
+      "modified": "2026-12-29T01:11:57.000Z"
     },
     "opt/.buildrevs/ruby25": {
       "bytes": 42,
@@ -7004,7 +6997,7 @@
     },
     "opt/.buildrevs/sdcc": {
       "bytes": 41,
-      "modified": "2026-12-28T00:52:59.000Z"
+      "modified": "2026-12-29T00:51:43.000Z"
     },
     "opt/.buildrevs/thephd.dev": {
       "bytes": 59,
@@ -7062,10 +7055,6 @@
       "bytes": 466436988,
       "modified": "2017-01-02T17:05:24.000Z"
     },
-    "opt/SPIRV-Tools-main-20260606.tar.xz": {
-      "bytes": 5570060516,
-      "modified": "2026-06-06T00:42:13.000Z"
-    },
     "opt/SPIRV-Tools-main-20260609.tar.xz": {
       "bytes": 5550207700,
       "modified": "2026-06-09T00:40:44.000Z"
@@ -7081,6 +7070,10 @@
     "opt/SPIRV-Tools-main-20261224.tar.xz": {
       "bytes": 135333584,
       "modified": "2026-12-24T00:20:27.000Z"
+    },
+    "opt/SPIRV-Tools-main-20261229.tar.xz": {
+      "bytes": 135334288,
+      "modified": "2026-12-29T00:20:42.000Z"
     },
     "opt/aburi-atta-mills.tar.xz": {
       "bytes": 21342620,
@@ -7254,10 +7247,6 @@
       "bytes": 55149828,
       "modified": "2023-01-24T23:21:24.000Z"
     },
-    "opt/arm-gcc-trunk-20261224.tar.xz": {
-      "bytes": 115731284,
-      "modified": "2026-12-24T00:58:22.000Z"
-    },
     "opt/arm-gcc-trunk-20261225.tar.xz": {
       "bytes": 115730720,
       "modified": "2026-12-25T00:54:41.000Z"
@@ -7273,6 +7262,10 @@
     "opt/arm-gcc-trunk-20261228.tar.xz": {
       "bytes": 115732128,
       "modified": "2026-12-28T00:56:26.000Z"
+    },
+    "opt/arm-gcc-trunk-20261229.tar.xz": {
+      "bytes": 115725308,
+      "modified": "2026-12-29T00:56:23.000Z"
     },
     "opt/arm-unknown-gcc-13.2.0.tar.xz": {
       "bytes": 63125384,
@@ -7474,10 +7467,6 @@
       "bytes": 54994488,
       "modified": "2023-01-24T23:14:13.000Z"
     },
-    "opt/arm64-gcc-trunk-20261224.tar.xz": {
-      "bytes": 124967648,
-      "modified": "2026-12-24T00:55:30.000Z"
-    },
     "opt/arm64-gcc-trunk-20261225.tar.xz": {
       "bytes": 124980892,
       "modified": "2026-12-25T00:56:29.000Z"
@@ -7493,6 +7482,10 @@
     "opt/arm64-gcc-trunk-20261228.tar.xz": {
       "bytes": 124978496,
       "modified": "2026-12-28T00:56:41.000Z"
+    },
+    "opt/arm64-gcc-trunk-20261229.tar.xz": {
+      "bytes": 124997584,
+      "modified": "2026-12-29T00:56:51.000Z"
     },
     "opt/arm64-gcc-trunk.tar.xz": {
       "bytes": 63914708,
@@ -7666,10 +7659,6 @@
       "bytes": 47057268,
       "modified": "2026-11-17T14:26:40.000Z"
     },
-    "opt/bpf-gcc-trunk-20261224.tar.xz": {
-      "bytes": 78790440,
-      "modified": "2026-12-24T00:43:04.000Z"
-    },
     "opt/bpf-gcc-trunk-20261225.tar.xz": {
       "bytes": 78789276,
       "modified": "2026-12-25T00:41:48.000Z"
@@ -7685,6 +7674,10 @@
     "opt/bpf-gcc-trunk-20261228.tar.xz": {
       "bytes": 78787596,
       "modified": "2026-12-28T00:42:32.000Z"
+    },
+    "opt/bpf-gcc-trunk-20261229.tar.xz": {
+      "bytes": 78768040,
+      "modified": "2026-12-29T00:41:41.000Z"
     },
     "opt/c2rust-master-20261217.tar.xz": {
       "bytes": 3188444,
@@ -8506,10 +8499,6 @@
       "bytes": 1103988892,
       "modified": "2026-11-11T04:56:09.000Z"
     },
-    "opt/clang-barry-clang-trunk-20261215.tar.xz": {
-      "bytes": 1274888844,
-      "modified": "2026-12-15T18:30:56.000Z"
-    },
     "opt/clang-barry-clang-trunk-20261218.tar.xz": {
       "bytes": 1274985268,
       "modified": "2026-12-18T04:13:09.000Z"
@@ -8525,6 +8514,10 @@
     "opt/clang-barry-clang-trunk-20261224.tar.xz": {
       "bytes": 1281052684,
       "modified": "2026-12-24T18:57:54.000Z"
+    },
+    "opt/clang-barry-clang-trunk-20261228.tar.xz": {
+      "bytes": 1282950068,
+      "modified": "2026-12-28T19:16:23.000Z"
     },
     "opt/clang-bb-p2996-trunk-20260923.tar.xz": {
       "bytes": 1016742524,
@@ -9334,10 +9327,6 @@
       "bytes": 1177705824,
       "modified": "2026-07-21T19:50:57.000Z"
     },
-    "opt/clang-rocm-trunk-20261224.tar.xz": {
-      "bytes": 1395414620,
-      "modified": "2026-12-24T00:53:41.000Z"
-    },
     "opt/clang-rocm-trunk-20261225.tar.xz": {
       "bytes": 1395880916,
       "modified": "2026-12-25T01:03:11.000Z"
@@ -9353,6 +9342,10 @@
     "opt/clang-rocm-trunk-20261228.tar.xz": {
       "bytes": 1392924076,
       "modified": "2026-12-28T00:54:57.000Z"
+    },
+    "opt/clang-rocm-trunk-20261229.tar.xz": {
+      "bytes": 1392433480,
+      "modified": "2026-12-29T00:56:54.000Z"
     },
     "opt/clang-swiftlang-trunk-20261223.tar.xz": {
       "bytes": 1237352424,
@@ -9458,10 +9451,6 @@
       "bytes": 3204244,
       "modified": "2023-03-28T00:07:01.000Z"
     },
-    "opt/clspv-main-20261121.tar.xz": {
-      "bytes": 100257292,
-      "modified": "2026-11-21T07:45:06.000Z"
-    },
     "opt/clspv-main-20261123.tar.xz": {
       "bytes": 100250140,
       "modified": "2026-11-23T08:07:44.000Z"
@@ -9477,6 +9466,10 @@
     "opt/clspv-main-20261224.tar.xz": {
       "bytes": 100793228,
       "modified": "2026-12-24T01:02:46.000Z"
+    },
+    "opt/clspv-main-20261229.tar.xz": {
+      "bytes": 100792168,
+      "modified": "2026-12-29T01:04:35.000Z"
     },
     "opt/cppfront-trunk-20260203.tar.xz": {
       "bytes": 1327276,
@@ -9542,10 +9535,6 @@
       "bytes": 43483052,
       "modified": "2024-01-31T00:36:58.000Z"
     },
-    "opt/dotnet-trunk-20261223.tar.xz": {
-      "bytes": 631623052,
-      "modified": "2026-12-23T00:45:12.000Z"
-    },
     "opt/dotnet-trunk-20261224.tar.xz": {
       "bytes": 631626872,
       "modified": "2026-12-24T00:44:53.000Z"
@@ -9561,6 +9550,10 @@
     "opt/dotnet-trunk-20261227.tar.xz": {
       "bytes": 631640076,
       "modified": "2026-12-27T00:44:42.000Z"
+    },
+    "opt/dotnet-trunk-20261229.tar.xz": {
+      "bytes": 631639864,
+      "modified": "2026-12-29T00:44:57.000Z"
     },
     "opt/dotnet-v10.0.15.tar.xz": {
       "bytes": 782919168,
@@ -10474,10 +10467,6 @@
       "bytes": 103156008,
       "modified": "2026-12-03T23:23:06.000Z"
     },
-    "opt/gcc-gccrs-master-20261222.tar.xz": {
-      "bytes": 95979284,
-      "modified": "2026-12-22T00:54:51.000Z"
-    },
     "opt/gcc-gccrs-master-20261223.tar.xz": {
       "bytes": 95987644,
       "modified": "2026-12-23T00:28:44.000Z"
@@ -10493,6 +10482,10 @@
     "opt/gcc-gccrs-master-20261227.tar.xz": {
       "bytes": 95995540,
       "modified": "2026-12-27T00:28:22.000Z"
+    },
+    "opt/gcc-gccrs-master-20261229.tar.xz": {
+      "bytes": 96000744,
+      "modified": "2026-12-29T00:27:10.000Z"
     },
     "opt/gcc-ilazaric-enclosing_cast-20260806.tar.xz": {
       "bytes": 102415840,
@@ -10746,10 +10739,6 @@
       "bytes": 100621280,
       "modified": "2026-10-30T03:31:01.000Z"
     },
-    "opt/gcc-trunk-20261224.tar.xz": {
-      "bytes": 412250196,
-      "modified": "2026-12-24T00:49:49.000Z"
-    },
     "opt/gcc-trunk-20261225.tar.xz": {
       "bytes": 412221424,
       "modified": "2026-12-25T00:50:06.000Z"
@@ -10765,6 +10754,10 @@
     "opt/gcc-trunk-20261228.tar.xz": {
       "bytes": 412213164,
       "modified": "2026-12-28T00:49:55.000Z"
+    },
+    "opt/gcc-trunk-20261229.tar.xz": {
+      "bytes": 411776288,
+      "modified": "2026-12-29T00:49:16.000Z"
     },
     "opt/gcc-vax--netbsdelf-10.5.0-2023-11-16.tar.xz": {
       "bytes": 80128172,
@@ -10926,10 +10919,6 @@
       "bytes": 1264492,
       "modified": "2023-08-15T03:19:34.000Z"
     },
-    "opt/go-trunk-20261222.tar.xz": {
-      "bytes": 161710940,
-      "modified": "2026-12-22T00:48:19.000Z"
-    },
     "opt/go-trunk-20261223.tar.xz": {
       "bytes": 161904728,
       "modified": "2026-12-23T00:21:57.000Z"
@@ -10945,6 +10934,10 @@
     "opt/go-trunk-20261226.tar.xz": {
       "bytes": 161453008,
       "modified": "2026-12-26T00:21:09.000Z"
+    },
+    "opt/go-trunk-20261229.tar.xz": {
+      "bytes": 161940180,
+      "modified": "2026-12-29T00:20:56.000Z"
     },
     "opt/heaptrack-aarch64-v1.3.0.tar.xz": {
       "bytes": 610532,
@@ -13150,10 +13143,6 @@
       "bytes": 45158812,
       "modified": "2022-05-11T19:47:20.000Z"
     },
-    "opt/riscv32-gcc-trunk-20261224.tar.xz": {
-      "bytes": 238648440,
-      "modified": "2026-12-24T00:59:01.000Z"
-    },
     "opt/riscv32-gcc-trunk-20261225.tar.xz": {
       "bytes": 238549592,
       "modified": "2026-12-25T01:08:45.000Z"
@@ -13169,6 +13158,10 @@
     "opt/riscv32-gcc-trunk-20261228.tar.xz": {
       "bytes": 238598636,
       "modified": "2026-12-28T01:17:06.000Z"
+    },
+    "opt/riscv32-gcc-trunk-20261229.tar.xz": {
+      "bytes": 238376732,
+      "modified": "2026-12-29T00:59:05.000Z"
     },
     "opt/riscv64-gcc-10.2.0.tar.xz": {
       "bytes": 66643560,
@@ -13274,10 +13267,6 @@
       "bytes": 67428908,
       "modified": "2022-05-12T22:02:29.000Z"
     },
-    "opt/riscv64-gcc-trunk-20261224.tar.xz": {
-      "bytes": 301235524,
-      "modified": "2026-12-24T01:13:44.000Z"
-    },
     "opt/riscv64-gcc-trunk-20261225.tar.xz": {
       "bytes": 301249920,
       "modified": "2026-12-25T01:20:34.000Z"
@@ -13293,6 +13282,10 @@
     "opt/riscv64-gcc-trunk-20261228.tar.xz": {
       "bytes": 301221184,
       "modified": "2026-12-28T01:07:24.000Z"
+    },
+    "opt/riscv64-gcc-trunk-20261229.tar.xz": {
+      "bytes": 301088864,
+      "modified": "2026-12-29T01:11:54.000Z"
     },
     "opt/ruby-2.5.9.tar.xz": {
       "bytes": 22230880,
@@ -13366,10 +13359,6 @@
       "bytes": 10084116,
       "modified": "2023-05-14T21:41:58.000Z"
     },
-    "opt/rust-miri-nightly-20261224.tar.xz": {
-      "bytes": 2696877304,
-      "modified": "2026-12-24T01:00:36.000Z"
-    },
     "opt/rust-miri-nightly-20261225.tar.xz": {
       "bytes": 2696787208,
       "modified": "2026-12-25T01:02:31.000Z"
@@ -13385,6 +13374,10 @@
     "opt/rust-miri-nightly-20261228.tar.xz": {
       "bytes": 2698636064,
       "modified": "2026-12-28T01:01:52.000Z"
+    },
+    "opt/rust-miri-nightly-20261229.tar.xz": {
+      "bytes": 2697922396,
+      "modified": "2026-12-29T01:01:06.000Z"
     },
     "opt/s390x-gcc-11.2.0.tar.xz": {
       "bytes": 95065324,
@@ -13462,10 +13455,6 @@
       "bytes": 253233836,
       "modified": "2026-11-17T16:52:48.000Z"
     },
-    "opt/sdcc-trunk-20261223.tar.xz": {
-      "bytes": 12904472,
-      "modified": "2026-12-23T00:51:46.000Z"
-    },
     "opt/sdcc-trunk-20261224.tar.xz": {
       "bytes": 12905776,
       "modified": "2026-12-24T00:51:29.000Z"
@@ -13481,6 +13470,10 @@
     "opt/sdcc-trunk-20261228.tar.xz": {
       "bytes": 12963428,
       "modified": "2026-12-28T00:52:58.000Z"
+    },
+    "opt/sdcc-trunk-20261229.tar.xz": {
+      "bytes": 12965320,
+      "modified": "2026-12-29T00:51:42.000Z"
     },
     "opt/sfpi-7.54.0.tar.xz": {
       "bytes": 84946276,
@@ -14021,11 +14014,11 @@
     "opt/C-LC3-Compiler-trunk-20231009.tar.xz",
     "opt/C-LC3-Compiler-trunk-20231010.tar.xz",
     "opt/OracleDeveloperStudio12.5-linux-x86-bin.tar.bz2",
-    "opt/SPIRV-Tools-main-20260606.tar.xz",
     "opt/SPIRV-Tools-main-20260609.tar.xz",
     "opt/SPIRV-Tools-main-20260612.tar.xz",
     "opt/SPIRV-Tools-main-20261223.tar.xz",
     "opt/SPIRV-Tools-main-20261224.tar.xz",
+    "opt/SPIRV-Tools-main-20261229.tar.xz",
     "opt/aburi-atta-mills.tar.xz",
     "opt/aburi-godbolt-20260814.tar.xz",
     "opt/aburi-godbolt-20261222.tar.xz",
@@ -14069,11 +14062,11 @@
     "opt/arm-gcc-9.3.0.tar.xz",
     "opt/arm-gcc-9.4.0.tar.xz",
     "opt/arm-gcc-9.5.0.tar.xz",
-    "opt/arm-gcc-trunk-20261224.tar.xz",
     "opt/arm-gcc-trunk-20261225.tar.xz",
     "opt/arm-gcc-trunk-20261226.tar.xz",
     "opt/arm-gcc-trunk-20261227.tar.xz",
     "opt/arm-gcc-trunk-20261228.tar.xz",
+    "opt/arm-gcc-trunk-20261229.tar.xz",
     "opt/arm-unknown-gcc-13.2.0.tar.xz",
     "opt/arm-unknown-gcc-13.3.0.tar.xz",
     "opt/arm-unknown-gcc-13.4.0.tar.xz",
@@ -14124,11 +14117,11 @@
     "opt/arm64-gcc-9.3.0.tar.xz",
     "opt/arm64-gcc-9.4.0.tar.xz",
     "opt/arm64-gcc-9.5.0.tar.xz",
-    "opt/arm64-gcc-trunk-20261224.tar.xz",
     "opt/arm64-gcc-trunk-20261225.tar.xz",
     "opt/arm64-gcc-trunk-20261226.tar.xz",
     "opt/arm64-gcc-trunk-20261227.tar.xz",
     "opt/arm64-gcc-trunk-20261228.tar.xz",
+    "opt/arm64-gcc-trunk-20261229.tar.xz",
     "opt/arm64-gcc-trunk.tar.xz",
     "opt/avr-gcc-10.3.0.tar.xz",
     "opt/avr-gcc-11.1.0.tar.xz",
@@ -14172,11 +14165,11 @@
     "opt/bpf-gcc-15.3.0.tar.xz",
     "opt/bpf-gcc-16.1.0.tar.xz",
     "opt/bpf-gcc-16.2.0.tar.xz",
-    "opt/bpf-gcc-trunk-20261224.tar.xz",
     "opt/bpf-gcc-trunk-20261225.tar.xz",
     "opt/bpf-gcc-trunk-20261226.tar.xz",
     "opt/bpf-gcc-trunk-20261227.tar.xz",
     "opt/bpf-gcc-trunk-20261228.tar.xz",
+    "opt/bpf-gcc-trunk-20261229.tar.xz",
     "opt/c2rust-master-20261217.tar.xz",
     "opt/c2rust-master-20261223.tar.xz",
     "opt/c2rust-master-20261224.tar.xz",
@@ -14382,11 +14375,11 @@
     "opt/clang-autonsdmi-trunk-20261003.tar.xz",
     "opt/clang-autonsdmi-trunk-20261005.tar.xz",
     "opt/clang-autonsdmi-trunk-20261111.tar.xz",
-    "opt/clang-barry-clang-trunk-20261215.tar.xz",
     "opt/clang-barry-clang-trunk-20261218.tar.xz",
     "opt/clang-barry-clang-trunk-20261222.tar.xz",
     "opt/clang-barry-clang-trunk-20261223.tar.xz",
     "opt/clang-barry-clang-trunk-20261224.tar.xz",
+    "opt/clang-barry-clang-trunk-20261228.tar.xz",
     "opt/clang-bb-p2996-trunk-20260923.tar.xz",
     "opt/clang-bb-p2996-trunk-20260925.tar.xz",
     "opt/clang-bb-p2996-trunk-20261103.tar.xz",
@@ -14589,11 +14582,11 @@
     "opt/clang-rocm-7.14.0.tar.xz",
     "opt/clang-rocm-7.2.0.tar.xz",
     "opt/clang-rocm-7.2.1.tar.xz",
-    "opt/clang-rocm-trunk-20261224.tar.xz",
     "opt/clang-rocm-trunk-20261225.tar.xz",
     "opt/clang-rocm-trunk-20261226.tar.xz",
     "opt/clang-rocm-trunk-20261227.tar.xz",
     "opt/clang-rocm-trunk-20261228.tar.xz",
+    "opt/clang-rocm-trunk-20261229.tar.xz",
     "opt/clang-swiftlang-trunk-20261223.tar.xz",
     "opt/clang-swiftlang-trunk-20261224.tar.xz",
     "opt/clang-swiftlang-trunk-20261225.tar.xz",
@@ -14620,11 +14613,11 @@
     "opt/clean-trunk-20220924.tar.xz",
     "opt/clean-trunk-20220927.tar.xz",
     "opt/clean-trunk-20230328.tar.xz",
-    "opt/clspv-main-20261121.tar.xz",
     "opt/clspv-main-20261123.tar.xz",
     "opt/clspv-main-20261124.tar.xz",
     "opt/clspv-main-20261223.tar.xz",
     "opt/clspv-main-20261224.tar.xz",
+    "opt/clspv-main-20261229.tar.xz",
     "opt/cppfront-trunk-20260203.tar.xz",
     "opt/cppfront-trunk-20260223.tar.xz",
     "opt/cppfront-trunk-20260718.tar.xz",
@@ -14641,11 +14634,11 @@
     "opt/d8-trunk-20240129.tar.xz",
     "opt/d8-trunk-20240130.tar.xz",
     "opt/d8-trunk-20240131.tar.xz",
-    "opt/dotnet-trunk-20261223.tar.xz",
     "opt/dotnet-trunk-20261224.tar.xz",
     "opt/dotnet-trunk-20261225.tar.xz",
     "opt/dotnet-trunk-20261226.tar.xz",
     "opt/dotnet-trunk-20261227.tar.xz",
+    "opt/dotnet-trunk-20261229.tar.xz",
     "opt/dotnet-v10.0.15.tar.xz",
     "opt/dotnet-v10.0.2.tar.xz",
     "opt/dotnet-v10.0.3.tar.xz",
@@ -14874,11 +14867,11 @@
     "opt/gcc-expr-reflect-trunk-20261123.tar.xz",
     "opt/gcc-expr-reflect-trunk-20261127.tar.xz",
     "opt/gcc-expr-reflect-trunk-20261203.tar.xz",
-    "opt/gcc-gccrs-master-20261222.tar.xz",
     "opt/gcc-gccrs-master-20261223.tar.xz",
     "opt/gcc-gccrs-master-20261224.tar.xz",
     "opt/gcc-gccrs-master-20261225.tar.xz",
     "opt/gcc-gccrs-master-20261227.tar.xz",
+    "opt/gcc-gccrs-master-20261229.tar.xz",
     "opt/gcc-ilazaric-enclosing_cast-20260806.tar.xz",
     "opt/gcc-ilazaric-enclosing_cast-20260807.tar.xz",
     "opt/gcc-lambda-p2034-trunk-20250819.tar.xz",
@@ -14942,11 +14935,11 @@
     "opt/gcc-trivial-relocation-trunk-20260203.tar.xz",
     "opt/gcc-trivial-relocation-trunk-20260208.tar.xz",
     "opt/gcc-trivial-relocation-trunk-20261030.tar.xz",
-    "opt/gcc-trunk-20261224.tar.xz",
     "opt/gcc-trunk-20261225.tar.xz",
     "opt/gcc-trunk-20261226.tar.xz",
     "opt/gcc-trunk-20261227.tar.xz",
     "opt/gcc-trunk-20261228.tar.xz",
+    "opt/gcc-trunk-20261229.tar.xz",
     "opt/gcc-vax--netbsdelf-10.5.0-2023-11-16.tar.xz",
     "opt/gcc-vax--netbsdelf-12.4.0-2025-04-16.tar.xz",
     "opt/glibc-aarch64-linux-gnu-2.38.tar.xz",
@@ -14987,11 +14980,11 @@
     "opt/gnucobol-3.1.tar.xz",
     "opt/gnucobol-3.2-rc2.tar.xz",
     "opt/gnucobol-3.2.tar.xz",
-    "opt/go-trunk-20261222.tar.xz",
     "opt/go-trunk-20261223.tar.xz",
     "opt/go-trunk-20261224.tar.xz",
     "opt/go-trunk-20261225.tar.xz",
     "opt/go-trunk-20261226.tar.xz",
+    "opt/go-trunk-20261229.tar.xz",
     "opt/heaptrack-aarch64-v1.3.0.tar.xz",
     "opt/heaptrack-x86_64-v1.3.0.tar.xz",
     "opt/hip-amd-rocm-10.0.0.tar.xz",
@@ -15543,11 +15536,11 @@
     "opt/riscv32-gcc-8.2.0.tar.xz",
     "opt/riscv32-gcc-8.5.0.tar.xz",
     "opt/riscv32-gcc-9.4.0.tar.xz",
-    "opt/riscv32-gcc-trunk-20261224.tar.xz",
     "opt/riscv32-gcc-trunk-20261225.tar.xz",
     "opt/riscv32-gcc-trunk-20261226.tar.xz",
     "opt/riscv32-gcc-trunk-20261227.tar.xz",
     "opt/riscv32-gcc-trunk-20261228.tar.xz",
+    "opt/riscv32-gcc-trunk-20261229.tar.xz",
     "opt/riscv64-gcc-10.2.0.tar.xz",
     "opt/riscv64-gcc-10.3.0.tar.xz",
     "opt/riscv64-gcc-11.2.0.tar.xz",
@@ -15574,11 +15567,11 @@
     "opt/riscv64-gcc-8.2.0.tar.xz",
     "opt/riscv64-gcc-8.5.0.tar.xz",
     "opt/riscv64-gcc-9.4.0.tar.xz",
-    "opt/riscv64-gcc-trunk-20261224.tar.xz",
     "opt/riscv64-gcc-trunk-20261225.tar.xz",
     "opt/riscv64-gcc-trunk-20261226.tar.xz",
     "opt/riscv64-gcc-trunk-20261227.tar.xz",
     "opt/riscv64-gcc-trunk-20261228.tar.xz",
+    "opt/riscv64-gcc-trunk-20261229.tar.xz",
     "opt/ruby-2.5.9.tar.xz",
     "opt/ruby-2.6.8.tar.xz",
     "opt/ruby-2.7.4.tar.xz",
@@ -15597,11 +15590,11 @@
     "opt/ruby-4.0.2.tar.xz",
     "opt/ruby-4.0.5.tar.xz",
     "opt/rust-linux-6.3.tar.xz",
-    "opt/rust-miri-nightly-20261224.tar.xz",
     "opt/rust-miri-nightly-20261225.tar.xz",
     "opt/rust-miri-nightly-20261226.tar.xz",
     "opt/rust-miri-nightly-20261227.tar.xz",
     "opt/rust-miri-nightly-20261228.tar.xz",
+    "opt/rust-miri-nightly-20261229.tar.xz",
     "opt/s390x-gcc-11.2.0.tar.xz",
     "opt/s390x-gcc-12.1.0.tar.xz",
     "opt/s390x-gcc-12.2.0.tar.xz",
@@ -15621,11 +15614,11 @@
     "opt/s390x-gcc-15.3.0.tar.xz",
     "opt/s390x-gcc-16.1.0.tar.xz",
     "opt/s390x-gcc-16.2.0.tar.xz",
-    "opt/sdcc-trunk-20261223.tar.xz",
     "opt/sdcc-trunk-20261224.tar.xz",
     "opt/sdcc-trunk-20261225.tar.xz",
     "opt/sdcc-trunk-20261226.tar.xz",
     "opt/sdcc-trunk-20261228.tar.xz",
+    "opt/sdcc-trunk-20261229.tar.xz",
     "opt/sfpi-7.54.0.tar.xz",
     "opt/sfpi-7.55.0.tar.xz",
     "opt/sh-gcc-12.2.0.tar.xz",
@@ -15723,14 +15716,14 @@
   ],
   "meta": {
     "byte_stability": "no wall-clock fields; a re-run over identical inputs (bucket listing, CE yaml at ce_yaml_ref, Debian indices) is byte-identical",
-    "ce_yaml_ref": "29c67260fbd3976589ab1be79c02b19db9df3c79",
-    "ce_yaml_url": "https://github.com/compiler-explorer/infra/archive/29c67260fbd3976589ab1be79c02b19db9df3c79.tar.gz",
+    "ce_yaml_ref": "3f6176345852aac9cc4ffe64c99b7d309a36b547",
+    "ce_yaml_url": "https://github.com/compiler-explorer/infra/archive/3f6176345852aac9cc4ffe64c99b7d309a36b547.tar.gz",
     "debian_sources": [
       "https://deb.debian.org/debian/dists/sid/main/binary-amd64/Packages.xz",
       "https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.xz"
     ],
     "expected_arch_source": "readelf -h on the host binutils (2.47 at generation), fed crafted ELF headers per e_machine",
-    "listing_max_modified": "2026-12-28T04:29:41.000Z",
+    "listing_max_modified": "2026-12-29T01:11:57.000Z",
     "listing_url": "https://s3.amazonaws.com/compiler-explorer/?list-type=2&prefix=opt/",
     "rotation_policy": "date-stamped out-of-scope families are recorded per family under skip_families: CE keeps only the last 5 nightly dates, so pinning keys would fail check daily"
   },
@@ -22739,10 +22732,6 @@
       "reason": "AMD ROCm clang fork; not a vanilla clang release"
     },
     {
-      "key": "opt/clang-rocm-trunk-20261224.tar.xz",
-      "reason": "AMD ROCm clang fork; not a vanilla clang release"
-    },
-    {
       "key": "opt/clang-rocm-trunk-20261225.tar.xz",
       "reason": "AMD ROCm clang fork; not a vanilla clang release"
     },
@@ -22756,6 +22745,10 @@
     },
     {
       "key": "opt/clang-rocm-trunk-20261228.tar.xz",
+      "reason": "AMD ROCm clang fork; not a vanilla clang release"
+    },
+    {
+      "key": "opt/clang-rocm-trunk-20261229.tar.xz",
       "reason": "AMD ROCm clang fork; not a vanilla clang release"
     },
     {
@@ -25472,9 +25465,9 @@
       "dated_count": 5,
       "expected_arch": "ARM",
       "family": "arm-gcc-trunk",
-      "latest_key": "opt/arm-gcc-trunk-20261228.tar.xz",
-      "latest_modified": "2026-12-28T00:56:26.000Z",
-      "latest_size_bytes": 115732128,
+      "latest_key": "opt/arm-gcc-trunk-20261229.tar.xz",
+      "latest_modified": "2026-12-29T00:56:23.000Z",
+      "latest_size_bytes": 115725308,
       "regime": "debian",
       "rename": "gcc-{major}-trunk{date}-arm-linux-gnueabihf",
       "served": true,
@@ -25485,9 +25478,9 @@
       "dated_count": 5,
       "expected_arch": "AArch64",
       "family": "arm64-gcc-trunk",
-      "latest_key": "opt/arm64-gcc-trunk-20261228.tar.xz",
-      "latest_modified": "2026-12-28T00:56:41.000Z",
-      "latest_size_bytes": 124978496,
+      "latest_key": "opt/arm64-gcc-trunk-20261229.tar.xz",
+      "latest_modified": "2026-12-29T00:56:51.000Z",
+      "latest_size_bytes": 124997584,
       "regime": "debian",
       "rename": "gcc-{major}-trunk{date}-aarch64-linux-gnu",
       "served": true,
@@ -25498,9 +25491,9 @@
       "dated_count": 5,
       "expected_arch": "Linux BPF",
       "family": "bpf-gcc-trunk",
-      "latest_key": "opt/bpf-gcc-trunk-20261228.tar.xz",
-      "latest_modified": "2026-12-28T00:42:32.000Z",
-      "latest_size_bytes": 78787596,
+      "latest_key": "opt/bpf-gcc-trunk-20261229.tar.xz",
+      "latest_modified": "2026-12-29T00:41:41.000Z",
+      "latest_size_bytes": 78768040,
       "regime": "nodebian",
       "rename": "gcc-{major}-trunk{date}-bpf",
       "served": true,
@@ -25524,9 +25517,9 @@
       "dated_count": 5,
       "expected_arch": "Advanced Micro Devices X86-64",
       "family": "gcc-trunk",
-      "latest_key": "opt/gcc-trunk-20261228.tar.xz",
-      "latest_modified": "2026-12-28T00:49:55.000Z",
-      "latest_size_bytes": 412213164,
+      "latest_key": "opt/gcc-trunk-20261229.tar.xz",
+      "latest_modified": "2026-12-29T00:49:16.000Z",
+      "latest_size_bytes": 411776288,
       "regime": "debian",
       "rename": "gcc-{major}-trunk{date}",
       "served": true,
@@ -25563,9 +25556,9 @@
       "dated_count": 5,
       "expected_arch": "RISC-V",
       "family": "riscv32-gcc-trunk",
-      "latest_key": "opt/riscv32-gcc-trunk-20261228.tar.xz",
-      "latest_modified": "2026-12-28T01:17:06.000Z",
-      "latest_size_bytes": 238598636,
+      "latest_key": "opt/riscv32-gcc-trunk-20261229.tar.xz",
+      "latest_modified": "2026-12-29T00:59:05.000Z",
+      "latest_size_bytes": 238376732,
       "regime": "nodebian",
       "rename": "gcc-{major}-trunk{date}-riscv32",
       "served": true,
@@ -25576,9 +25569,9 @@
       "dated_count": 5,
       "expected_arch": "RISC-V",
       "family": "riscv64-gcc-trunk",
-      "latest_key": "opt/riscv64-gcc-trunk-20261228.tar.xz",
-      "latest_modified": "2026-12-28T01:07:24.000Z",
-      "latest_size_bytes": 301221184,
+      "latest_key": "opt/riscv64-gcc-trunk-20261229.tar.xz",
+      "latest_modified": "2026-12-29T01:11:54.000Z",
+      "latest_size_bytes": 301088864,
       "regime": "debian",
       "rename": "riscv64-gcc-{major}-trunk{date}",
       "served": true,
