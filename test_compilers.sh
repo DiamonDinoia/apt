@@ -558,6 +558,12 @@ else
 fi
 st=$(dpkg-query -W -f '${Status}' "$PKG" 2>/dev/null || true)
 [ "$st" = "install ok installed" ] || fail "dpkg state: '$st'"
+# Only optional tools need a Recommends. Test them where the release has it.
+for r in $(dpkg-query -W -f '${Recommends}' "$PKG" | tr -d ,); do
+  [[ $(apt-cache policy "$r") == *"Candidate: "[0-9]* ]] || continue
+  apt-get install -y --no-install-recommends "$r" >/dev/null 2>&1 ||
+    fail "Recommends $r of $PKG does not install"
+done
 v=$(dpkg-query -W -f '${Version}' "$PKG" 2>/dev/null || true)
 [ "$v" = "$VERSION" ] ||
   fail "installed version '$v' != spec '$VERSION' (name=version did not pin)"

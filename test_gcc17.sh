@@ -168,6 +168,17 @@ if [ $rc -eq 75 ] && [ -z "$local" ]; then
     exit 0
 fi
 [ $rc -eq 0 ] || fail "$pkg $nightly does not install"
+# Only optional tools need a Recommends. Test them where the release has it.
+cobol=() gone=
+for r in $(dpkg-query -W -f '${Recommends}' "$pkg" | tr -d ,); do
+    if [[ $(apt-cache policy "$r") == *"Candidate: "[0-9]* ]]; then
+        apt-get -qq install -y --no-install-recommends "$r" >/dev/null
+    elif [ "$r" = libxml2 ]; then
+        echo "::warning::no libxml2 in this release: the shared libgcobol is not tested"
+        cobol=(-static-libgcobol -Wl,--as-needed)
+        gone=$'|^lib64/libgcobol[_a-z]*\\.so[.0-9]*\tlibxml2\\.so\\.2$'
+    fi
+done
 # A symlink on PATH proves only that a name exists. Running each one proves
 # the target behind it is present and can start, which is what catches a tool
 # the payload dropped or one that cannot find its own runtime.
@@ -191,7 +202,7 @@ missing=$(/ldd-sweep /opt/$pkg) || fail "the ldd sweep did not finish"
 # snapshot bumps that soname on its own schedule, so the pattern floats.
 # None is linked onto PATH and cgo does not work. Everything else has to
 # resolve against what this package declares.
-other=$(grep -vP '\tlibgo\.so\.\d+$' <<<"$missing") || other=
+other=$(grep -vP "\tlibgo\.so\.\d+\$$gone" <<<"$missing") || other=
 [ -z "$other" ] || fail "unresolved shared libraries:"$'\n'"$(sed 's/^/  /' <<<"$other")"
 ok "every payload object resolves apart from the Go helpers"
 
@@ -311,7 +322,7 @@ builds Ada 5050 "gnatmake-$N" -q h.adb -bargs -largs "$rp"
 builds D 5050 "gdc-$N" -o h h.d "$rp"
 builds Modula-2 5050 "gm2-$N" -o h h.mod "$rp"
 builds Go 5050 "gccgo-$N" -o h h.go "$rp"
-builds COBOL 05050 "gcobol-$N" -o h h.cob "$rp"
+builds COBOL 05050 "gcobol-$N" "${cobol[@]}" -o h h.cob "$rp"
 cd /
 
 # A symlink on PATH proves nothing about the tool behind it, so each one has

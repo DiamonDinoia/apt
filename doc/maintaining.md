@@ -149,7 +149,10 @@ both below every version shape the archive spells, which is proven with
 the payload, so the day trunk becomes 18 that upload probes 18 and is named
 for it. The old major keeps its newest nightly until a stable release of that
 major is mirrored. Bundle `Depends` come from the recorded NEEDED-soname union, plus
-`libc6-dev` always and `libxml2` when the payload ships gcobol.
+`libc6-dev` always. `libxml2` is a `Recommends`, when the payload ships gcobol
+or a tool NEEDs it: only optional tools use it, and sid has no `libxml2`.
+There the shared `libgcobol` does not link (use `-static-libgcobol
+-Wl,--as-needed`) and the `c-index-test` of clang 3.x does not start.
 
 ### The gcc-17 partition
 

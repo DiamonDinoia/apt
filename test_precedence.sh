@@ -1143,10 +1143,11 @@ ok "leg-C reverse: without --allow-downgrades the attempt refuses (rc=$rc), stat
 
 expect_sets reverse > /tmp/expect.json
 echo "-- expected ledger: $(cat /tmp/expect.json)"
-apt-get -s --allow-downgrades install "$deb" > /tmp/sim.log
+# the expectation covers the Depends of ours, not its Recommends
+apt-get -s --allow-downgrades --no-install-recommends install "$deb" > /tmp/sim.log
 echo "-- simulated: $(grep -E '^(Inst|Remv) ' /tmp/sim.log | tr '\n' '|')"
 set +e
-script -qec "apt-get -y --allow-downgrades install '$deb'" /tmp/real.log >/dev/null
+script -qec "apt-get -y --allow-downgrades --no-install-recommends install '$deb'" /tmp/real.log >/dev/null
 rc=$?
 set -e
 [ "$rc" = 0 ] || { tail -20 /tmp/real.log; fail "leg-C reverse: the real downgrade rc=$rc"; }

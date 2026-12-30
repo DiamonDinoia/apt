@@ -71,6 +71,10 @@ EMACHINE_ALIASES = {2: {18}}
 UNSUPPLIED = re.compile(r"libc\+\+\.so\.1\.0 libatomic\.so\.1|"
                         r"ompdModule\.so libpython3\.\d+\.so\.1\.0")
 
+# sid has no libxml2, which is only a Recommends. trixie has it, and the job
+# installs it there, so on trixie these pairs stay a failure.
+NO_LIBXML2 = re.compile(r"(libgcobol\w*\.so\.[\d.]+|c-index-test) libxml2\.so\.2")
+
 
 def versions(index):
     """Package -> version in the text of an apt index, which must name one."""
@@ -177,7 +181,9 @@ def collect_jobs(tmp, names, bases, emit=print):
                 # payload-internal soname can stay not-found.
                 allowed = [pr for pr in surprise
                            if pr[1] in meta["internal_sonames"]
-                           or UNSUPPLIED.fullmatch(" ".join(pr))]
+                           or UNSUPPLIED.fullmatch(" ".join(pr))
+                           or base == "sid"
+                           and NO_LIBXML2.fullmatch(" ".join(pr))]
                 surprise = [pr for pr in surprise if pr not in allowed]
                 if surprise:
                     fail(f"{name}/{base}: ldd sweep surprise not-found: "
@@ -509,6 +515,24 @@ def selftest() -> int:
         r = _collect_status(t)
         check(r.returncode != 0 and "ok(refused)" not in r.stdout,
               "refusal job with a primary failure stays red")
+
+    # libxml2: allowed on sid, a failure on trixie.
+    pairs = [[f, "libxml2.so.2"] for f in
+             ("libgcobol.so.2.0.0", "libgcobol_posix.so.3.0.0", "c-index-test")]
+    for base, want_rc, want in (("sid", 0, "3 allowed"),
+                                ("trixie", 1, "surprise not-found")):
+        with tempfile.TemporaryDirectory() as t:
+            d = _write_job(t, "gcc-16", base, _synthetic_meta())
+            os.makedirs(f"{d}/out")
+            open(f"{d}/out/report", "w").write("ok    install gcc-16\n")
+            open(f"{d}/out/rc", "w").write("0")
+            _write_sweep(d, pairs)
+            open(f"{d}/out/bin.present", "w").write("gcc\ngcc-ar\n")
+            open(f"{t}/shard.tsv", "w").write("gcc-16\n")
+            open(f"{t}/bases", "w").write(f"{base}\n")
+            r = _collect_status(t)
+            check(r.returncode == want_rc and want in r.stdout,
+                  f"tools without libxml2 on {base}: rc {want_rc}")
 
     # Arms 9 to 11: a pair that the rules allow passes, a pair that they do not
     # allow fails (also the same library for another file), and no allowed pair

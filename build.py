@@ -96,7 +96,7 @@ Bundle internals (settled; do not relitigate):
             the class "unclassified" and a WARN on stderr.
   Depends   NEEDED soname union mapped through SONAME_PACKAGES; libc6-dev
             always (a compiler without libc headers compiles nothing);
-            libxml2 added when the payload ships gcobol (libgcobol objects
+            libxml2 recommended when the payload ships gcobol (libgcobol objects
             link unversioned libxml2 — the gcc-17 incident); binutils (native)
             or binutils-<triplet> (cross) only when the payload carries no
             binutils itself. Payload-internal sonames (libgo.so.N,
@@ -581,6 +581,8 @@ def build(name: str, spec: dict, info: dict, deb: Path) -> None:
     control.mkdir(parents=True)
 
     depends = spec.get("depends", "libc6")
+    recommends = spec.get("recommends")
+    recommends = f"Recommends: {recommends}\n" if recommends else ""
     sha = info["sha256"]
 
     # A .deb payload is always fetched, because its own Depends is the only
@@ -652,6 +654,7 @@ def build(name: str, spec: dict, info: dict, deb: Path) -> None:
         f"Architecture: {ARCH}\n"
         f"Maintainer: {MAINTAINER}\n"
         f"Depends: {depends}, curl, ca-certificates, coreutils, {unpacker}\n"
+        f"{recommends}"
         f"{extra}"
         f"Section: {spec.get('section', 'utils')}\n"
         "Priority: optional\n"
@@ -943,6 +946,9 @@ SONAME_PACKAGES = {
     "libncursesw.so.6": "libncursesw6",
     "libtinfo.so.6": "libtinfo6",
 }
+# Only optional tools need these (libgcobol, the c-index-test of clang 3.x), and
+# sid dropped libxml2: as a Depends it makes the whole package uninstallable.
+RECOMMENDS_ONLY = {"libxml2"}
 # Sonames the payload ships for its own tools; they resolve from the payload
 # lib dir (or not at all: the go helpers have no rpath, see
 # doc/maintaining.md). They
@@ -1302,8 +1308,8 @@ def version_corpus(series: str, upstream: str,
 
 
 def bundle_depends(analysis: dict, *, gcobol: bool, cross_triplet: str | None
-                   ) -> tuple[list[str], list[str]]:
-    """(depends, payload_internal_sonames). An unmapped soname is fatal."""
+                   ) -> tuple[list[str], list[str], list[str]]:
+    """(depends, recommends, payload_internal_sonames). An unmapped soname is fatal."""
     deps: set[str] = set()
     unmatched, internal = [], []
     for soname in analysis["needed"]:
@@ -1325,7 +1331,17 @@ def bundle_depends(analysis: dict, *, gcobol: bool, cross_triplet: str | None
     if unmatched:
         raise SystemExit(f"no Debian package for {sorted(unmatched)}: map them "
                          "in SONAME_PACKAGES or PAYLOAD_INTERNAL_SONAME_RE")
-    return sorted(deps), sorted(internal)
+    recommends = deps & RECOMMENDS_ONLY
+    return sorted(deps - recommends), sorted(recommends), sorted(internal)
+
+
+# Continuation lines of the Description: what stops where apt has no libxml2.
+NO_LIBXML2_NOTE = {
+    "gcc": "\n The shared libgcobol of GCC 16 and newer needs libxml2.so.2. Where apt has"
+           "\n no libxml2 (sid), link COBOL with -static-libgcobol -Wl,--as-needed.",
+    "clang": "\n c-index-test needs libxml2.so.2. Where apt has no libxml2 (sid), it does"
+             "\n not start.",
+}
 
 
 def bin_universe(analysis: dict) -> set[str]:
@@ -1439,6 +1455,12 @@ BINNMU = {
     "gcc-11-powerpc-linux-gnu": "11~ce11.2.0-1+b1",
     "gcc-11-powerpc64-linux-gnu": "11~ce11.2.0-1+b1",
     "gcc-11-powerpc64le-linux-gnu": "11~ce11.2.0-1+b1",
+    # libxml2 moved from Depends to Recommends
+    "clang-3.2": "3.2~ce3.2-1+b1",
+    "clang-3.3": "3.3~ce3.3-1+b1",
+    "gcc-15": "15~ce15.3.0-1+b1",
+    "gcc-16": "16~ce16.2.0-1+b1",
+    "gcc-17": "17~trunk20261230+b1",
 }
 
 
@@ -1514,7 +1536,7 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
         lp = plan_links(name, kind=kind, family_kind=family_kind,
                         series=series, catalog_triplet=triplet,
                         analysis=analysis)
-        deps, internal = bundle_depends(
+        deps, recommends, internal = bundle_depends(
             analysis, gcobol=any("gcobol" in n for n in bin_universe(analysis)),
             cross_triplet=triplet if cross else None)
         pcr = pcr_sets(name, series=series, regime=regime, triplet=triplet,
@@ -1550,6 +1572,7 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
             # Core payload-derived Depends only; the control writer appends
             # DEPENDS_RUNTIME plus the unpacker for every package alike.
             "depends": deps,
+            "recommends": recommends,
             "payload_internal_sonames": internal,
             "pcr": pcr if pcr is not None else "none",
             "prefix": f"/opt/{name}",
@@ -1558,7 +1581,8 @@ def bundle_plans(catalog: dict, manifest: dict, *, isolate: bool = False
             "strip": analysis["root"]["strip"]
                      + (1 if analysis["root"].get("dot_prefix") else 0),
             "description": f"{sibling[0]} {upstream} ({asset}), built by "
-                           "Compiler Explorer, mirrored by this repository",
+                           "Compiler Explorer, mirrored by this repository"
+                           + (NO_LIBXML2_NOTE[family_kind] if recommends else ""),
             "homepage": sibling[1],
             "license": sibling[2],
         }
@@ -1689,6 +1713,7 @@ def resolved_spec(specs: dict, repos: dict) -> dict:
                 **plan,
                 # dump-spec shows the Depends list the deb will carry:
                 # payload-derived core + runtime machinery + unpacker.
+                "recommends": plan["recommends"],
                 "depends": plan["depends"] + DEPENDS_RUNTIME
                 + [unpacker_dep(plan["payload"]["asset"], "bundle")],
             }
@@ -1762,17 +1787,24 @@ def selftest() -> int:
 
     # --- soname table: standard libc sonames can never be unmatched, payload
     # libs are internal, genuinely unknown ones land in unmatched
-    deps, internal = bundle_depends(
+    deps, _, internal = bundle_depends(
         {"needed": ["libc.so.6", "libm.so.6", "ld-linux-x86-64.so.2"],
          "has_binutils": True}, gcobol=False, cross_triplet=None)
     expect("glibc sonames map to libc6",
            deps == ["libc6", "libc6-dev"], str(deps))
-    deps, internal = bundle_depends(
+    deps, recs, internal = bundle_depends(
         {"needed": ["libclang.so.24.0git", "libomptarget.so.15", "libc.so.6"],
          "has_binutils": False}, gcobol=True, cross_triplet=None)
     expect("payload-internal / era extras partition",
            internal == ["libclang.so.24.0git", "libomptarget.so.15"]
-           and deps == ["binutils", "libc6", "libc6-dev", "libxml2"], str(deps))
+           and deps == ["binutils", "libc6", "libc6-dev"], str(deps))
+    expect("gcobol recommends libxml2 and does not depend on it",
+           recs == ["libxml2"], str(recs))
+    deps, recs, _ = bundle_depends(
+        {"needed": ["libxml2.so.2"], "has_binutils": True},
+        gcobol=False, cross_triplet=None)
+    expect("a NEEDED libxml2 is a Recommends",
+           deps == ["libc6-dev"] and recs == ["libxml2"], f"{deps} {recs}")
     # dpkg-shlibdeps' rule: a library with no dependency information is fatal
     try:
         bundle_depends({"needed": ["libc.so.6", "libc.so.0"],
@@ -2577,6 +2609,7 @@ def main() -> int:
                 "launcher": [plan["launcher"]],
                 "links": plan["links"],
                 "depends": ", ".join(plan["depends"]),
+                "recommends": ", ".join(plan["recommends"]),
                 "section": "devel",
                 "homepage": plan["homepage"],
                 "description": plan["description"],
