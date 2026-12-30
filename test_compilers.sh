@@ -56,7 +56,7 @@
 #                 the both-directions probes above.
 #                 "install_refusals": bundle -> {baselines, measured, reason,
 #                 signature, version} = the Breaks-window class: sid/trixie's
-#                 libstdc++6 Breaks gcc-4.3/4.4/4.5 below fixed revisions, the
+#                 libstdc++6 Breaks some gcc series below fixed revisions, the
 #                 defer spelling (E9) always sorts inside the window, and
 #                 libstdc++6 cannot be removed (apt Depends it), so these
 #                 bundles REFUSE to install by design. Asserted both

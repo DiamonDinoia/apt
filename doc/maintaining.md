@@ -183,14 +183,7 @@ fixture `tests/gcc17-partition.json` and refuses any other accounting. A tool
 that no rule knows gets the class `unclassified`: the build prints `WARN`, the
 bundle ships, and the tool gets no link until a rule names it.
 
-## Known-broken installs
-
-Two era gcc bundles refuse to install at all: Debian's `libstdc++6` declares a
-versioned `Breaks` on them and `libstdc++6` cannot be removed. The rows live in
-`exceptions.json` under `cutoff.install_refusals` and the matrix asserts them
-in both directions:
-
-    gcc-4.4  gcc-4.5
+## Known limits
 
 A glob spanning several series of one unversioned-analog family (`gcc-*-avr`,
 `gcc-*-arm-none-eabi`) cannot resolve, because the series conflict on their

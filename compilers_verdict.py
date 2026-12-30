@@ -473,13 +473,13 @@ def selftest() -> int:
     # designed-refusal line and rc 0 — no sweep artifacts exist by design.
     with tempfile.TemporaryDirectory() as t:
         meta = _synthetic_meta()
-        meta["install_refusal"] = "libstdc++6 : Breaks: gcc-4.4 (< 4.4.6-4)"
-        d = _write_job(t, "gcc-4.4", "sid", meta)
+        meta["install_refusal"] = "libstdc++6 : Breaks: gcc-0.0 (< 0.0.1)"
+        d = _write_job(t, "gcc-0.0", "sid", meta)
         os.makedirs(f"{d}/out")
         open(f"{d}/out/report", "w").write(
-            "ok    designed refusal: gcc-4.4=4.4~ce4.4.7-1 refused\n")
+            "ok    designed refusal: gcc-0.0=0.0~ce0.0.0-1 refused\n")
         open(f"{d}/out/rc", "w").write("0")
-        open(f"{t}/shard.tsv", "w").write("gcc-4.4\n")
+        open(f"{t}/shard.tsv", "w").write("gcc-0.0\n")
         open(f"{t}/bases", "w").write("sid\n")
         r = _collect_status(t)
         check(r.returncode == 0 and "ok(refused)" in r.stdout
@@ -490,12 +490,12 @@ def selftest() -> int:
     # pass without evidence is not a pass.
     with tempfile.TemporaryDirectory() as t:
         meta = _synthetic_meta()
-        meta["install_refusal"] = "libstdc++6 : Breaks: gcc-4.4 (< 4.4.6-4)"
-        d = _write_job(t, "gcc-4.4", "sid", meta)
+        meta["install_refusal"] = "libstdc++6 : Breaks: gcc-0.0 (< 0.0.1)"
+        d = _write_job(t, "gcc-0.0", "sid", meta)
         os.makedirs(f"{d}/out")
         open(f"{d}/out/report", "w").write("ok    nothing asserted\n")
         open(f"{d}/out/rc", "w").write("0")
-        open(f"{t}/shard.tsv", "w").write("gcc-4.4\n")
+        open(f"{t}/shard.tsv", "w").write("gcc-0.0\n")
         open(f"{t}/bases", "w").write("sid\n")
         r = _collect_status(t)
         check(r.returncode != 0 and "no designed-refusal evidence" in r.stdout,
@@ -504,13 +504,13 @@ def selftest() -> int:
     # Arm 8: refusal job with a primary FAIL (drifted signature) stays red.
     with tempfile.TemporaryDirectory() as t:
         meta = _synthetic_meta()
-        meta["install_refusal"] = "libstdc++6 : Breaks: gcc-4.4 (< 4.4.6-4)"
-        d = _write_job(t, "gcc-4.4", "sid", meta)
+        meta["install_refusal"] = "libstdc++6 : Breaks: gcc-0.0 (< 0.0.1)"
+        d = _write_job(t, "gcc-0.0", "sid", meta)
         os.makedirs(f"{d}/out")
         open(f"{d}/out/report", "w").write(
-            "FAIL  install gcc-4.4 refused WITHOUT the recorded signature\n")
+            "FAIL  install gcc-0.0 refused WITHOUT the recorded signature\n")
         open(f"{d}/out/rc", "w").write("1")
-        open(f"{t}/shard.tsv", "w").write("gcc-4.4\n")
+        open(f"{t}/shard.tsv", "w").write("gcc-0.0\n")
         open(f"{t}/bases", "w").write("sid\n")
         r = _collect_status(t)
         check(r.returncode != 0 and "ok(refused)" not in r.stdout,

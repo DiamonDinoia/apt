@@ -579,42 +579,6 @@ else
   echo "ok    positive control: a README citing gcc-99 is refused"
 fi
 
-# Check 13: the docs' known-broken install-refusal list is exactly
-# exceptions.json's cutoff.install_refusals rows. The refusal set is measured
-# (the apt -s census), so a README that lists more or fewer differs from the
-# measurement. A fence the regex cannot find reads as empty and the diff
-# reports every recorded row missing, so a broken parse cannot pass.
-doccheck_refusals() {  # $1 = a README
-python3 - "$1" <<'DOC'
-import json, re, sys
-exc = json.load(open("exceptions.json"))["cutoff"]["install_refusals"]
-readme = open(sys.argv[1]).read()
-m = re.search(r"cutoff\.install_refusals`? and the matrix asserts them\s+in"
-              r"\s+both\s+directions:\n\n((?:    [^\n]+\n)+)", readme)
-listed = set(m.group(1).split()) if m else set()
-bad = False
-for n in sorted(set(exc) - listed):
-    print(f"      exceptions.json records {n} refusing to install, the docs do not")
-    bad = True
-for n in sorted(listed - set(exc)):
-    print(f"      the docs list {n} as refusing to install, no exceptions row backs it")
-    bad = True
-sys.exit(bad or not listed)
-DOC
-}
-if doccheck_refusals doc/maintaining.md; then
-  echo "ok    the docs' install-refusal list equals exceptions.json's"
-else
-  echo "FAIL  the docs and exceptions.json disagree on install refusals"; fail=1
-fi
-sed 's/  gcc-4.5$//' doc/maintaining.md > "$work/readme-mut"
-if doccheck_refusals "$work/readme-mut" >/dev/null 2>&1; then
-  echo "FAIL  positive control: docs missing gcc-4.5 passed the refusal check"
-  fail=1
-else
-  echo "ok    positive control: docs missing a refusal row are refused"
-fi
-
 # Check 14: doc/maintaining.md prints the pin the bootstrap installs, whole file: all
 # four stanzas, and the two non-enumerated stanzas in glob form in the BUILT
 # preferences (Package: * at -1; the compiler namespace as gcc-* clang-* at

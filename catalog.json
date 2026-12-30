@@ -17750,52 +17750,6 @@
       "version_source": "name"
     },
     {
-      "asset": "gcc-4.4.7.tar.xz",
-      "ce_targets": [],
-      "expected_arch": "Advanced Micro Devices X86-64",
-      "family": "gcc",
-      "format": "xz",
-      "key": "opt/gcc-4.4.7.tar.xz",
-      "name": "gcc-4.4",
-      "pcr": "debian",
-      "regime": "debian",
-      "series": "4.4",
-      "served": true,
-      "size_bytes": 21903980,
-      "smoke": "L1",
-      "triplet": "x86_64-linux-gnu",
-      "version": "4.4.7",
-      "version_parts": [
-        4,
-        4,
-        7
-      ],
-      "version_source": "name"
-    },
-    {
-      "asset": "gcc-4.5.3.tar.xz",
-      "ce_targets": [],
-      "expected_arch": "Advanced Micro Devices X86-64",
-      "family": "gcc",
-      "format": "xz",
-      "key": "opt/gcc-4.5.3.tar.xz",
-      "name": "gcc-4.5",
-      "pcr": "debian",
-      "regime": "debian",
-      "series": "4.5",
-      "served": true,
-      "size_bytes": 67488372,
-      "smoke": "L1",
-      "triplet": "x86_64-linux-gnu",
-      "version": "4.5.3",
-      "version_parts": [
-        4,
-        5,
-        3
-      ],
-      "version_source": "name"
-    },
-    {
       "asset": "gcc-4.6.4.tar.xz",
       "ce_targets": [],
       "expected_arch": "Advanced Micro Devices X86-64",
@@ -23078,6 +23032,14 @@
     {
       "key": "opt/gcc-16.1.0.tar.xz",
       "reason": "superseded by 16.2.0 (latest of series 16)"
+    },
+    {
+      "key": "opt/gcc-4.4.7.tar.xz",
+      "reason": "Debian's libstdc++6 Breaks gcc-4.4, so apt cannot install it"
+    },
+    {
+      "key": "opt/gcc-4.5.3.tar.xz",
+      "reason": "Debian's libstdc++6 Breaks gcc-4.5, so apt cannot install it"
     },
     {
       "key": "opt/gcc-4.7.1.tar.xz",

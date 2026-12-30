@@ -238,6 +238,8 @@ EXTRA_PACKAGED = {
 
 NAMED_SKIP_KEYS = {
     "gcc-1.27.tar.xz": "i386-only 32-bit toolchain; this repo is amd64-only",
+    "gcc-4.4.7.tar.xz": "Debian's libstdc++6 Breaks gcc-4.4, so apt cannot install it",
+    "gcc-4.5.3.tar.xz": "Debian's libstdc++6 Breaks gcc-4.5, so apt cannot install it",
 }
 
 
