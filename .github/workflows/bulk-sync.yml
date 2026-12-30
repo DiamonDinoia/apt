@@ -62,8 +62,8 @@ jobs:
           ref: ${{ github.ref_name }}
 
       # A failed refresh keeps the committed catalog, which stays correct: it
-      # only misses new releases. validate-compilers goes red when the catalog
-      # is outdated for 30 days, so a refresh that always fails is noticed.
+      # only misses new releases. validate-index goes red when the catalog is
+      # outdated for 30 days, so a refresh that always fails is noticed.
       - name: Refresh the catalog
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

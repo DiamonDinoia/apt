@@ -2,13 +2,8 @@
 # End-to-end check of the newest gcc nightly in a clean container: it installs
 # from the published repository (or from out/ with --local, the gate before
 # publish) and the compiler it installs actually compiles.
-# The distro-precedence behaviour this file used to verify here against a
-# stand-in repository (handover on upgrade, pin-flip-to-600 control) moved to
-# test_precedence.sh, which runs it against a locally built repository over
-# three fixtures with exact remove/keep assertions. What remains unique here
-# is the PUBLISHED path: the released bootstrap deb and its byte-pinned
-# upgrade path, and the payload's compile battery — neither reproducible
-# offline.
+# Only the PUBLISHED path can show the released bootstrap deb and its
+# byte-pinned upgrade path. The payload gets its compile battery here.
 #
 # Exit 75: only the nightly failed, and install-failed.txt names it. Exit 1: a
 # check of the repository itself failed.

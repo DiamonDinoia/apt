@@ -663,9 +663,9 @@ if doccheck_roster doc/maintaining.md; then
 else
   echo "FAIL  suite roster drift between the docs and the tree"; fail=1
 fi
-sed 's/test_precedence\.sh/the precedence suite/g' doc/maintaining.md > "$work/readme-mut"
+sed 's/test_handover\.sh/the handover test/g' doc/maintaining.md > "$work/readme-mut"
 if doccheck_roster "$work/readme-mut" >/dev/null 2>&1; then
-  echo "FAIL  positive control: docs not naming test_precedence.sh passed"
+  echo "FAIL  positive control: docs not naming test_handover.sh passed"
   fail=1
 else
   echo "ok    positive control: dropping a suite citation is refused"

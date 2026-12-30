@@ -5,7 +5,7 @@ name: selftest
 # the nightly on main (test_repo.sh check 11) and mirror.py selftest only in
 # the dispatch-only validate-failure-modes. The Publish step and the last step of
 # the nightly run here against test data, and so do the failure-mode controls that
-# need no container.
+# need no container. The controls of the daily index check use one.
 on:
   push:
   workflow_dispatch:
@@ -54,5 +54,7 @@ jobs:
         run: ./tests/new_compilers.sh
       - name: Publish upload order
         run: ./tests/publish_order.sh
+      - name: Controls of the index check
+        run: ./tests/check_index.sh
       - name: offline failure-mode controls
         run: ./test_failure_modes.sh --offline

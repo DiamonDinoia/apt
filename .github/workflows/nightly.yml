@@ -138,7 +138,7 @@ jobs:
         run: ./gate.sh ./test_gcc17.sh --local
 
       # The same for each compiler with a version that is not published yet: the
-      # weekly validate-compilers run is too late for a new point release.
+      # monthly validate-compilers run is too late for a new point release.
       - name: Gate the new compilers before they go live
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -190,8 +190,6 @@ jobs:
       # turns into a 404 that nothing else can see. The script is the shrunk
       # published-path harness (S5): released bootstrap install + byte-pinned
       # upgrade, links from --dump-spec, then the payload compile battery.
-      # The distro-precedence half moved to test_precedence.sh, which
-      # validate-precedence.yml runs.
       - name: Install from the published repository and run the compile battery
         env:
           GH_TOKEN: ${{ github.token }}

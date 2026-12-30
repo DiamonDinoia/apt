@@ -1,0 +1,52 @@
+name: validate-index
+
+# The daily check of the published index (check_index.sh), of the handover to
+# Debian (test_handover.sh) and of the age of the catalog. Debian and the
+# publishers change without a commit here, so only a schedule notices.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # After the 04:17 nightly. Schedules fire on the default branch only, so
+    # this entry is inert on team branches.
+    - cron: "17 7 * * *"
+
+permissions:
+  contents: read
+
+# A run is not cancelled by the next one, because notify.py reads a cancelled
+# run as a failure.
+concurrency:
+  group: index-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: apt can install each published package
+        run: ./check_index.sh
+      - name: Debian's package replaces ours
+        if: success() || failure()
+        run: ./test_handover.sh
+
+  # bulk-sync refreshes catalog.json each day. A catalog that is outdated for 30
+  # days shows that the refresh fails; the bulk-sync log has the reason.
+  catalog-age:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 catalog.py outdated
+
+  notify:
+    needs: [index, catalog-age]
+    # A branch run reports to whoever dispatched it; only main opens issues.
+    if: always() && github.ref == 'refs/heads/main'
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+    uses: ./.github/workflows/notify.yml
+    with:
+      results: ${{ join(needs.*.result) }}

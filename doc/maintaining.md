@@ -18,9 +18,10 @@
 
 The validate workflows run the container suites out of band:
 `validate-compilers.yml` (`test_compilers.sh`, sharded matrix),
-`validate-failure-modes.yml` (`test_failure_modes.sh`),
-`validate-precedence.yml` (`test_precedence.sh`). `bulk-sync.yml` refreshes the
-catalog, mirrors new payloads in chunks and commits both files.
+`validate-failure-modes.yml` (`test_failure_modes.sh`). `validate-index.yml`
+checks the published index each day (`check_index.sh`, `test_handover.sh`).
+`bulk-sync.yml` refreshes the catalog, mirrors new payloads in chunks and commits
+both files.
 
 ## Machine files
 
@@ -138,8 +139,8 @@ and commits `catalog.json` with the manifest. A refresh that fails its selftest 
 dropped with a warning, and the committed catalog stays. Each series keeps its
 published .deb until its new payload is mirrored. Names that Debian removes stay
 in the recorded inventory. When the refresh changes the relations of a published
-bundle, `catalog.json` gives that bundle a `+bN` version under `binnmu`. The weekly
-`validate-compilers` run fails when the catalog is over 30 days old and a packaged
+bundle, `catalog.json` gives that bundle a `+bN` version under `binnmu`. The daily
+`validate-index` run fails when the catalog is over 30 days old and a packaged
 series has a newer release: the `bulk-sync` log then has the reason.
 
 Bundle names use Debian's spelling where Debian has one. Versions are
@@ -264,9 +265,12 @@ that entry.
   directions, compile smoke tests. With `--new` it tests `out/` before the publish,
   but only the compilers whose version is not published yet. After exit 75
   `install-failed.txt` names the bad ones, or each new one when the suite itself failed.
-- `test_precedence.sh` proves distro precedence against the live archive:
-  per-name classification, handover swaps in both directions, and a
-  pin-flip-to-600 control.
+- `check_index.sh` asks apt, in clean containers, to simulate the install of each
+  published package (`debian:sid`) and of each compiler (`debian:trixie`). It
+  fails when this repository shadows a Debian compiler. `tests/check_index.sh`
+  plants faults that must make it fail, and `selftest.yml` runs it on every push.
+- `test_handover.sh` installs one published cross compiler in `debian:sid`, then
+  lets `apt upgrade` replace it with Debian's package of the same name.
 - `test_failure_modes.sh` carries the failure-mode arms the other suites do
   not duplicate: the mutated listing, truncated tarballs, the mirror
   ghost-asset control, the version-order gate, and the RELR measurements

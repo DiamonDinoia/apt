@@ -5,11 +5,11 @@ name: validate-compilers
 # missing from the mirror than one bulk-sync run adds, instead of silently
 # shrinking the floor. E23: the runner network beats the dev box for
 # the multi-hundred-MB mirrored payloads. Dispatched by hand for branch
-# sign-off, and scheduled weekly against main — the sweep pulls the whole
-# multi-GiB mirror floor, so daily would buy nothing over nightly's own
-# checks. The shared `repo` concurrency group serializes the sweep against
-# nightly + bulk-sync, whose mirror mutations (trunk rotations) must not race
-# the sweep's postinst payload fetches; cancel-in-progress false matches them.
+# sign-off, and scheduled monthly against main — the sweep pulls the whole
+# multi-GiB mirror floor, and nightly tests each new compiler. The shared
+# `repo` concurrency group serializes the sweep against nightly + bulk-sync,
+# whose mirror mutations (trunk rotations) must not race the sweep's postinst
+# payload fetches; cancel-in-progress false matches them.
 on:
   workflow_dispatch:
     inputs:
@@ -22,9 +22,9 @@ on:
         default: "sid,trixie"
         required: true
   schedule:
-    # Weekly, after the 03:17 bulk-sync and 04:17 nightly. Schedules fire on
+    # Monthly, after the 03:17 bulk-sync and 04:17 nightly. Schedules fire on
     # the default branch only, so this entry is inert on team branches.
-    - cron: "17 7 * * 0"
+    - cron: "17 7 1 * *"
 
 permissions:
   contents: read
@@ -37,14 +37,6 @@ concurrency:
   queue: max
 
 jobs:
-  # bulk-sync refreshes catalog.json each day. A catalog that is outdated for 30
-  # days shows that the refresh fails; the bulk-sync log has the reason.
-  catalog-age:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: python3 catalog.py outdated
-
   plan:
     runs-on: ubuntu-latest
     outputs:
@@ -215,7 +207,7 @@ jobs:
           echo "ok: empty shard $EMPTY refused ($(grep -c . control.log) log lines, 0 containers)"
 
   notify:
-    needs: [catalog-age, plan, matrix, empty-shard-control]
+    needs: [plan, matrix, empty-shard-control]
     # A branch run reports to whoever dispatched it; only main opens issues.
     if: always() && github.ref == 'refs/heads/main'
     permissions:
